@@ -27,7 +27,8 @@
                     @if(auth()->user()->isAdmin())
                         <a href="{{ route('admin.dashboard') }}" class="rounded-xl px-4 py-2 text-sm font-semibold text-dark-green transition hover:bg-dark-green hover:text-lime-accent">Dashboard</a>
                     @endif
-                    <a href="{{ route('my-tickets') }}" class="rounded-xl px-4 py-2 text-sm font-semibold text-dark-green transition hover:bg-dark-green hover:text-lime-accent">Tiket Saya</a>
+                    <a href="/" class="rounded-xl px-4 py-2 text-sm font-semibold text-dark-green transition hover:bg-dark-green hover:text-lime-accent">Tiket Saya</a>
+                    {{-- <a href="{{ route('my-tickets') }}" class="rounded-xl px-4 py-2 text-sm font-semibold text-dark-green transition hover:bg-dark-green hover:text-lime-accent">Tiket Saya</a> --}}
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="rounded-xl bg-dark-green px-4 py-2 text-sm font-semibold text-lime-accent transition hover:opacity-90">Keluar</button>
