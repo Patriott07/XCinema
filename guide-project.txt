@@ -9,6 +9,7 @@ Aturan Pilot Programming :
 - Berikan Dokumentasi untuk setiap yang di buat (kedalam folder Docs)
 - Docs harus bisa di mengerti oleh pemula laravel sekalipun 
 - Utamakan penulisan code yang menekannkan Kecepatan, Keamanan dan standar industri
+- Hindari penggunaan emotikon, pakailah library icon yang resmi
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 TABLE OF CONTENTS

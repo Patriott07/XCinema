@@ -12,14 +12,16 @@
 
     <div class="relative flex items-center justify-between">
         <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold tracking-wide backdrop-blur">
-            🎬 Premiere Cinema Experience
+            <x-icon name="clapperboard" class="h-4 w-4 text-lime-accent" />
+            Premiere Cinema Experience
         </span>
         <span class="text-xs font-medium text-white/50">{{ date('Y') }}</span>
     </div>
 
     <div class="relative mt-16 space-y-6">
         <div class="inline-flex items-center gap-2 rounded-full bg-lime-accent px-4 py-1.5 text-xs font-bold text-dark-green">
-            <span aria-hidden="true">🏆</span> 100,000+ Happy Moviegoers
+            <x-icon name="trophy" class="h-4 w-4" />
+            100,000+ Happy Moviegoers
         </div>
 
         <h2 class="font-display text-4xl font-bold leading-tight xl:text-5xl">
@@ -38,11 +40,11 @@
             <div class="flex gap-2">
                 <button type="button" @click="prev()" aria-label="Poster sebelumnya"
                     class="grid h-8 w-8 place-items-center rounded-full border border-white/20 text-white/70 transition hover:border-lime-accent hover:text-lime-accent">
-                    ←
+                    <x-icon name="chevron-left" class="h-4 w-4" />
                 </button>
                 <button type="button" @click="next()" aria-label="Poster berikutnya"
                     class="grid h-8 w-8 place-items-center rounded-full border border-white/20 text-white/70 transition hover:border-lime-accent hover:text-lime-accent">
-                    →
+                    <x-icon name="chevron-right" class="h-4 w-4" />
                 </button>
             </div>
         </div>
