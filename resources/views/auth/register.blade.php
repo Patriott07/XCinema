@@ -22,7 +22,8 @@
         @endif
 
         <form method="POST" action="{{ route('register.submit') }}" class="mt-8 space-y-5"
-            x-data="{ showPassword: false, showChecklist: false, password: '' }" novalidate>
+            x-data="{ showPassword: false, showChecklist: false, password: '', submitting: false }"
+            @submit="submitting = true" novalidate>
             @csrf
 
             <div>
@@ -158,7 +159,7 @@
                 </div>
             </div>
 
-            <button type="submit" :disabled="submitting" x-data="{ submitting: false }" @click="submitting = true"
+            <button type="submit" :disabled="submitting"
                 class="flex w-full items-center justify-center gap-2 rounded-full bg-dark-green py-3.5 font-semibold text-white transition hover:bg-[#0a4239] disabled:cursor-not-allowed disabled:opacity-70">
                 <svg x-show="submitting" x-cloak class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
