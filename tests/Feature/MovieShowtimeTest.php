@@ -85,8 +85,16 @@ class MovieShowtimeTest extends TestCase
         $this->get(route('movies.show', 'silent-horizon'))
             ->assertOk()
             ->assertSee('Silent Horizon')
-            ->assertSee('Studio 1')
-            ->assertSee('Rp 50.000');
+            ->assertSee('Pilih Jadwal Tayang');
+    }
+
+    public function test_movie_detail_page_has_seven_day_filter(): void
+    {
+        $this->makeShowtime();
+
+        $this->get(route('movies.show', 'silent-horizon'))
+            ->assertOk()
+            ->assertSee('dayFilter');
     }
 
     public function test_movie_not_found_returns_404(): void

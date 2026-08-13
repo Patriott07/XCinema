@@ -44,32 +44,89 @@
             <div class="mt-8">
                 <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Pilih Jadwal Tayang</h2>
 
-                @if ($movie->showtimes->isEmpty())
+                @if ($showtimes->isEmpty())
                     <div class="rounded-3xl border border-dashed border-border-soft bg-white p-10 text-center">
-                        <p class="text-gray-soft">Belum ada jadwal tayang untuk film ini.</p>
+                        <p class="text-gray-soft">Belum ada jadwal tayang untuk film ini dalam 7 hari ke depan.</p>
                     </div>
                 @else
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        @foreach ($movie->showtimes as $showtime)
-                            <div class="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-white p-4">
-                                <div>
-                                    <p class="text-sm font-bold text-dark-green">{{ $showtime->studio->name }}</p>
-                                    <p class="text-xs text-gray-soft">
-                                        {{ $showtime->show_date->format('d M Y') }} · {{ \Carbon\Carbon::parse($showtime->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($showtime->end_time)->format('H:i') }}
-                                    </p>
+                    <div
+                        x-data="dayFilter(@js($week), @js($showtimes->map(fn ($s) => [
+                            'date' => $s->show_date->format('Y-m-d'),
+                            'studio' => $s->studio->name,
+                            'dateText' => $s->show_date->format('d M Y'),
+                            'timeRange' => \Carbon\Carbon::parse($s->start_time)->format('H:i') . ' - ' . \Carbon\Carbon::parse($s->end_time)->format('H:i'),
+                            'price' => $s->price,
+                            'url' => route('showtimes.seats', $s),
+                        ])->values()))"
+                    >
+                        <div class="mb-4 flex gap-2 overflow-x-auto pb-2 sm:grid sm:grid-cols-7 sm:overflow-visible">
+                            <template x-for="day in days" :key="day.date">
+                                <button
+                                    type="button"
+                                    @click="selected = day.date"
+                                    class="group flex min-w-[64px] flex-1 flex-col items-center rounded-2xl border px-3 py-2.5 transition"
+                                    :class="selected === day.date
+                                        ? 'border-dark-green bg-dark-green text-white'
+                                        : 'border-border-soft bg-white text-dark-green hover:border-dark-green/30'"
+                                >
+                                    <span class="text-[11px] font-bold uppercase tracking-wide"
+                                        :class="selected === day.date ? 'text-lime-accent' : 'text-gray-soft'"
+                                        x-text="day.day"></span>
+                                    <span class="mt-0.5 text-sm font-bold" x-text="day.date_label"></span>
+                                    <span class="mt-0.5 text-[10px] font-medium"
+                                        :class="selected === day.date ? 'text-white/70' : 'text-gray-soft'"
+                                        x-text="day.count + ' tayang'"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <template x-for="showtime in filtered" :key="showtime.date + showtime.studio + showtime.timeRange">
+                                <div class="flex items-center justify-between gap-3 rounded-2xl border border-border-soft bg-white p-4">
+                                    <div>
+                                        <p class="text-sm font-bold text-dark-green" x-text="showtime.studio"></p>
+                                        <p class="text-xs text-gray-soft" x-text="showtime.dateText + ' · ' + showtime.timeRange"></p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="font-display text-base font-bold text-dark-green" x-text="'Rp ' + formatRupiah(showtime.price)"></p>
+                                        <a :href="showtime.url"
+                                            class="mt-1 inline-flex items-center gap-1 rounded-full bg-dark-green px-4 py-1.5 text-xs font-semibold text-lime-accent transition hover:bg-[#0a4239]">
+                                            Pilih Kursi <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                                        </a>
+                                    </div>
                                 </div>
-                                <div class="text-right">
-                                    <p class="font-display text-base font-bold text-dark-green">Rp {{ number_format($showtime->price, 0, ',', '.') }}</p>
-                                    <a href="{{ route('showtimes.seats', $showtime) }}"
-                                        class="mt-1 inline-flex items-center gap-1 rounded-full bg-dark-green px-4 py-1.5 text-xs font-semibold text-lime-accent transition hover:bg-[#0a4239]">
-                                        Pilih Kursi <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                                    </a>
-                                </div>
-                            </div>
-                        @endforeach
+                            </template>
+                        </div>
+
+                        <p x-show="filtered.length === 0" class="mt-4 rounded-2xl border border-dashed border-border-soft bg-white p-6 text-center text-sm text-gray-soft">
+                            Tidak ada jadwal pada hari ini. Silakan pilih hari lain.
+                        </p>
                     </div>
                 @endif
             </div>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    function dayFilter(days, showtimes) {
+        const dateKey = (date) => {
+            const [y, m, d] = date.split('-');
+            return `${y}-${m}-${d}`;
+        };
+
+        return {
+            days,
+            showtimes,
+            selected: days.find((d) => d.active)?.date ?? days[0]?.date,
+            get filtered() {
+                return this.showtimes.filter((s) => dateKey(s.date) === this.selected);
+            },
+            formatRupiah(value) {
+                return new Intl.NumberFormat('id-ID').format(value);
+            },
+        };
+    }
+</script>
+@endpush
