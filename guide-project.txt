@@ -1,0 +1,377 @@
+╔══════════════════════════════════════════════════════════════════╗
+║        REAL-TIME CINEMA TICKETING SYSTEM — COMPLETE GUIDE        ║
+║         Laravel 12 (Blade Views) + Redis + Midtrans Snap         ║
+╚══════════════════════════════════════════════════════════════════╝
+
+Aturan Pilot Programming : 
+- Setiap ada perubahan tolong langsung masukan commit
+- Langsug buat branch baru ketika saya meminta fitur besar. Lalu minta konfirmasi ke saya untuk melakukan git merge
+- Berikan Dokumentasi untuk setiap yang di buat (kedalam folder Docs)
+- Docs harus bisa di mengerti oleh pemula laravel sekalipun 
+- Utamakan penulisan code yang menekannkan Kecepatan, Keamanan dan standar industri
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TABLE OF CONTENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1.  SYSTEM ARCHITECTURE & TECH STACK
+2.  HIGH TRAFFIC & WAR TICKET STRATEGY
+3.  DATABASE SCHEMA & RELATIONS
+4.  AUTH & USER ROUTES
+5.  MOVIE & SHOWTIME ROUTES (Public)
+6.  SEAT SELECTION & LOCKING SYSTEM (Redis)
+7.  CART & BOOKING FLOW
+8.  CHECKOUT & MIDTRANS INTEGRATION
+9.  QUEUE & BACKGROUND JOBS (PDF Ticket & Email)
+10. MIDTRANS WEBHOOK (Auto-confirmation)
+11. ROLE & PERMISSION SYSTEM
+12. DASHBOARD & MANAGEMENT (Admin)
+13. MIDTRANS SANDBOX TEST CARDS
+14. COMPLETE USER CHECKOUT JOURNEY
+15. CURRENT LIMITATIONS & STATUS - ALL READY ✅
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.  SYSTEM ARCHITECTURE & TECH STACK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Architecture: Monolith High-Performance Fullstack Laravel 12
+  
+  Stack Utama:
+    - Framework  : Laravel 12
+    - Frontend   : Laravel Blade Views + Tailwind CSS + Alpine.js (Real-time Interactivity)
+    - Database   : MySQL 8.0 (Relational Storage)
+    - Cache & Lock: Redis 7.x (High-Speed Memory Storage for Seats & Movies)
+    - Queue Worker: Laravel Queue (Redis Driver) for Async Email & Ticket PDF Generation
+    - Payment Gateway: Midtrans Snap API & Webhooks
+    - Auth System: Laravel Breeze / Session-based Web Auth + Sanctum for Mobile API
+
+  Key Performance Metrics:
+    - Caching Jadwal & Film via Redis (0.02ms Response Time)
+    - Rate Limiting 5 booking requests/min untuk memblokir Bot & Scalper
+    - Temporary Seat Holding (Lock kursi selama 10 menit saat checkout)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.  HIGH TRAFFIC & WAR TICKET STRATEGY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Redis Caching for Movie Catalog:
+     - Query "Now Showing" tidak menyentuh MySQL.
+     - Di-cache di Redis key: `movies:now_showing`.
+     - Direct read dari RAM server.
+
+  2. Pessimistic Seat Locking (Anti-Double Booking):
+     - Saat user memilih nomor kursi (misal: A1, A2 di Studio 1), system akan menulis temporary key ke Redis:
+       `lock:showtime:{showtime_id}:seat:{seat_id}` -> expires in 600 seconds (10 mins).
+     - Jika user lain mencoba klik kursi yang sama, system langsung menolak di layer Redis tanpa perlu hit DB transaction.
+
+  3. Asynchronous Ticket Generation (Queue):
+     - Proses generate PDF Tiket (Barcode/QR) dan pengiriman Email konfirmasi dilempar ke Background Queue Worker (`php artisan queue:work`).
+     - Response checkout ke user instan (< 100ms).
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.  DATABASE SCHEMA & RELATIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ 1. users 
+   (id, name, email, password, role['customer','admin'], phone)
+
+2. cities 
+   (id, name, latitude, longitude)  <-- Untuk dropdown lokasi (e.g. JABODETABEK, Surabaya)
+
+3. cinemas 
+   (id, city_id, name, slug, address) <-- Cabang Bioskop (e.g. XXI Grand Indonesia)
+
+4. movies 
+   (id, title, slug, poster_url, trailer_url, synopsis, duration_minutes, age_rating['SU','13+','17+','21+'], release_date, is_advance_ticket[boolean])
+
+5. studios 
+   (id, cinema_id, name, studio_type['Deluxe','The Premiere','IMAX'], capacity, total_rows, total_columns)
+
+6. seats 
+   (id, studio_id, row_number, seat_number)
+
+7. showtimes 
+   (id, movie_id, studio_id, show_date, start_time, end_time, projection_type['2D','3D'], price)
+
+8. promos 
+   (id, title, banner_url, promo_code, discount_type['percentage','fixed'], discount_amount, valid_until) <-- Section "Promo menarik"
+
+9. bookings 
+   (id, booking_code, user_id, showtime_id, promo_id[nullable], total_amount, discount_amount, status['pending','paid','expired','cancelled'], snap_token)
+
+10. booking_seats 
+    (id, booking_id, seat_id, price_at_purchase)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.  AUTH & USER ROUTES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /register  (public - web view)                         │
+  └─────────────────────────────────────────────────────────────┘
+  Request: name, email, password, password_confirmation
+  Response: Redirect to dashboard / home page (Session logged-in)
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /login  (public - web view)                            │
+  └─────────────────────────────────────────────────────────────┘
+  Request: email, password
+  Response: Redirect based on role (Customer -> Home, Admin -> Dashboard)
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /logout  (auth required)                               │
+  └─────────────────────────────────────────────────────────────┘
+  Response: Invalidate session & redirect to login page.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5.  MOVIE & SHOWTIME ROUTES (Public Views)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ GET /  (Homepage - Public View)                             │
+  └─────────────────────────────────────────────────────────────┘
+  Menampilkan banner film banner, Now Showing, dan Upcoming.
+  Data diambil otomatis dari Redis Cache (`movies:now_showing`).
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ GET /movies/{slug}  (Public Detail View)                    │
+  └─────────────────────────────────────────────────────────────┘
+  Menampilkan sinopsis film, trailer, daftar studio, dan pilihan 
+  jadwal jam tayang (Showtimes).
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ GET /showtimes/{id}/seats  (Public/Auth View)               │
+  └─────────────────────────────────────────────────────────────┘
+  Halaman denah kursi Bioskop secara visual (Alpine.js Interactive Grid).
+  Menampilkan status kursi:
+    - Hijau  : Available
+    - Kuning : Locked / sedang diproses user lain (Redis Lock)
+    - Merah  : Sold / Sudah dibeli (Database status 'paid')
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6.  SEAT SELECTION & LOCKING SYSTEM (Redis Power)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /api/showtimes/{id}/lock-seats  (Auth Customer)        │
+  └─────────────────────────────────────────────────────────────┘
+  Request:
+  {
+    "seat_ids": [12, 13]  // e.g., Kursi A1, A2
+  }
+
+  Proses Backend:
+  1. Check Redis Key `lock:showtime:5:seat:12`.
+  2. Jika sudah ada key -> Response Error 422: "Kursi A1 sedang dipilih pengguna lain".
+  3. Jika kosong -> Set Redis Key dengan TTL 10 Menit.
+
+  Response 200:
+  {
+    "success": true,
+    "message": "Kursi berhasil dikunci selama 10 menit",
+    "data": {
+      "locked_seats": [12, 13],
+      "expires_at": "2026-08-11T20:40:00Z"
+    }
+  }
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7.  CHECKOUT & MIDTRANS INTEGRATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /checkout/process  (Auth Customer)                     │
+  └─────────────────────────────────────────────────────────────┘
+  Rate Limit: max 5 requests / minute
+
+  Request Form Data:
+  {
+    "showtime_id": 5,
+    "seat_ids": [12, 13],
+    "customer_name": "John Doe",
+    "customer_email": "john@example.com",
+    "customer_phone": "08123456789"
+  }
+
+  Backend Flow:
+  1. Validate Redis lock for selected seats.
+  2. Execute DB Transaction (`DB::beginTransaction()`).
+  3. Create `bookings` record & `booking_seats` records.
+  4. Call Midtrans Snap API to get `snap_token`.
+  5. Return JSON with `snap_token` and `booking_code`.
+
+  Response 201:
+  {
+    "success": true,
+    "message": "Pesanan berhasil dibuat, silakan lakukan pembayaran",
+    "data": {
+      "booking_code": "TIX-20260811-A89F",
+      "snap_token": "4da2154d-d076-436f-b598-aca982adf822",
+      "total_amount": 100000
+    }
+  }
+
+  Frontend Implementation (Blade View + Midtrans Snap JS):
+  ┌─────────────────────────────────────────────────────────────┐
+  │ window.snap.pay('4da2154d-d076-436f-b598-aca982adf822', {   │
+  │   onSuccess: function(result) {                             │
+  │     window.location.href = "/booking/success/" + code;     │
+  │   },                                                        │
+  │   onPending: function(result) {                             │
+  │     window.location.href = "/booking/pending/" + code;     │
+  │   }                                                         │
+  │ });                                                         │
+  └─────────────────────────────────────────────────────────────┘
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+8.  QUEUE & BACKGROUND JOBS (Ticket PDF & Email)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Ketika pembayaran terkonfirmasi (LUNAS):
+  
+  1. Trigger Event: `event(new TicketPurchased($booking))`
+  2. Dispatch Job: `GenerateTicketPdfAndSendEmail::dispatch($booking)`
+  
+  Worker Task di Background (`php artisan queue:work`):
+    - Generates PDF file menggunakan DomPDF dengan QR Code unik.
+    - Menempelkan attachment file PDF ke Mailer.
+    - Mengirim email via Mailpit (Lokal) / Mailgun (Production).
+    - Menghapus temporary Redis Seat Lock dan mengubah status `booking_seats` menjadi 'sold' permanen.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+9.  MIDTRANS WEBHOOK (Auto-Confirmation)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /api/payment/notification  (Public Webhook)            │
+  └─────────────────────────────────────────────────────────────┘
+  Endpoint dipanggil otomatis oleh Midtrans Server.
+
+  Mapping Status:
+    - `settlement` / `capture` -> Order Status = 'paid'
+      * Menyalakan Queue job pengiriman Tiket PDF
+    - `expire`                 -> Order Status = 'expired'
+      * Melepas kuncian Redis Seat secara otomatis
+    - `deny` / `cancel`        -> Order Status = 'cancelled'
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+10. ROLE SYSTEM & ACCESS CONTROL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. PUBLIC (Guest):
+     - View Movies, View Showtimes, View Seat Availability.
+     - Must Login to Lock Seat & Checkout.
+
+  2. CUSTOMER:
+     - Select & Lock Seats via Redis.
+     - Checkout & Pay via Midtrans.
+     - View My Tickets (`/my-tickets`) & Download Ticket PDF.
+
+  3. ADMIN:
+     - Dashboard Analytics (Total Revenue, Tickets Sold, Occupancy Rate).
+     - Manage Movies (CRUD).
+     - Manage Studios & Seats (CRUD).
+     - Manage Showtimes (Schedule films & set seat prices).
+     - Scan QR Code Ticket at Cinema Gate (`/admin/scan-ticket`).
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+11. DASHBOARD & MANAGEMENT (Admin)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ GET /admin/dashboard  (Admin Only)                          │
+  └─────────────────────────────────────────────────────────────┘
+  Metrik Utama:
+    - Total Revenue (IDR)
+    - Total Tickets Sold Today
+    - Active Movies & Studio Occupancy Rate (%)
+    - Recent Ticket Transactions Table
+    - Chart: Daily Ticket Sales vs Revenue Graph
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │ POST /admin/movies  (Admin Only)                            │
+  └─────────────────────────────────────────────────────────────┘
+  Aksi Tambah Film Baru + Auto-clear Redis Cache `movies:now_showing` 
+  agar data di web langsung ter-update otomatis.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+12. MIDTRANS SANDBOX TEST CARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  💳 Credit Card (Test Success):
+     No. Kartu : 4811 1111 1111 1114
+     Expiry    : 12/28
+     CVV       : 123
+
+  📱 GoPay / QRIS Simulator:
+     Gunakan Midtrans Open API Notification Simulator untuk test lunas otomatis:
+     Order ID  : TIX-20260811-A89F
+     Status    : settlement
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+13. COMPLETE USER CHECKOUT JOURNEY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Step 1: User pilih Film & Jam Tayang di Web (`/movies/spiderman`).
+  Step 2: User masuk ke denah denah studio (`/showtimes/5/seats`).
+  Step 3: User klik kursi A1 & A2 (Alpine.js menembak API lock Redis).
+  Step 4: Kursi terkunci selama 10 menit (Timer berjalan di screen).
+  Step 5: User klik "Lanjut ke Pembayaran" -> Midtrans Snap Modal muncul.
+  Step 6: User bayar pakai QRIS / Bank Transfer.
+  Step 7: Webhook Midtrans menerima sinyal `settlement`.
+  Step 8: Queue Worker langsung membuat PDF Tiket + QR Code dan kirim ke email user.
+  Step 9: User menerima email tiket & bisa pamer QR Code di pintu bioskop!
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+14. CURRENT STATUS & PREPARATION - ALL READY ✅
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Semua Konfigurasi & Arsitektur Sudah Siap Ditulis:
+  ✅ Setup Redis & PHP Extension Driver (`php_redis`)
+  ✅ Redis Seat Locking Mechanism Algorithm
+  ✅ Laravel Queue & Mailpit Configuration
+  ✅ Midtrans Snap Integration & Webhook Handler
+  ✅ Responsive Blade Views dengan UI Minimalist Modern
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+15. Visual Guide
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. Palette Warna (Color Palette)
+Gaya ini menggunakan dark green yang elegan dipadukan dengan neon lime green sebagai aksen utama:
+
+Primary Accent (Lime Green): #9FE870 (Dipakai untuk tombol utama, card highlight, badge promo, atau persentase positif)
+
+Dark Luxury (Deep Charcoal/Forest Green): #062F28 (Dipakai untuk header utama, tombol sekunder high-contrast, text penting)
+
+Background Light: #F4F5F0 / #FFFFFF (Off-white yang sangat bersih dan lembut di mata)
+
+Card Container Background: #FFFFFF (Card putih bersih dengan border sangat tipis #E3E5DC)
+
+Neutral Gray Text: #787878 (Dipakai untuk subtitle, caption, dan label input)
+
+
+2. Tipografi (Typography)
+Berdasarkan dokumen, ada 3 font sans-serif modern yang dipakai:
+
+Plus Jakarta Sans / Urbanist: Pilihan utama untuk Body Text, Form Input, dan Tabel agar sangat mudah dibaca (clean & scannable).
+Space Grotesk: Sangat cocok untuk Heading (H1, H2), Angka Harga/Nominal, dan Judul Card untuk memberikan kesan tech-modern & premium.
+
+
+Border Radius (Kebulatan): Menggunakan kebulatan tinggi (rounded-2xl atau rounded-3xl di Tailwind).
+Card & Container: Desain borderless atau menggunakan border tipis 1px dengan efek shadow super lembut (shadow-sm / backdrop-blur).
+Widget AI / Widget Highlight: Card berbentuk khusus dengan warna Full Lime Green #9FE870 untuk menarik perhatian user.
+Charts & Analytics: Bar chart minimalis dengan kombinasi warna dua-nada (Deep Green #062F28 dan Lime Green #9FE870).
