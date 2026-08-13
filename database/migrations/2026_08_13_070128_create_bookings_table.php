@@ -21,7 +21,7 @@ return new class extends Migration
             $table->string('customer_phone')->nullable();
             $table->unsignedBigInteger('total_amount');
             $table->unsignedBigInteger('discount_amount')->default(0);
-            $table->enum('status', ['pending', 'paid', 'expired', 'cancelled'])->default('pending')->index();
+            $table->string('status', 20)->default('pending')->index();
             $table->string('snap_token')->nullable();
             $table->timestamp('paid_at')->nullable();
             $table->timestamps();

@@ -16,3 +16,9 @@
     --color-border-soft: #E3E5DC;
     --color-gray-soft: #787878;
 }
+
+@layer base {
+    [x-cloak] {
+        display: none !important;
+    }
+}

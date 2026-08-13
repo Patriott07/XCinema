@@ -18,7 +18,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('phone', 20)->nullable();
-            $table->enum('role', ['customer', 'admin'])->default('customer')->index();
+            $table->string('role', 20)->default('customer')->index();
             $table->rememberToken();
             $table->timestamps();
         });

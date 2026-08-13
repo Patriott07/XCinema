@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('poster_url')->nullable();
             $table->unsignedSmallInteger('duration_minutes');
             $table->string('rating', 10)->nullable();
-            $table->enum('status', ['now_showing', 'upcoming'])->default('now_showing')->index();
+            $table->string('status', 20)->default('now_showing')->index();
             $table->date('release_date');
             $table->timestamps();
         });
