@@ -64,12 +64,12 @@
                                 <button
                                     type="button"
                                     @click="selected = day.date"
-                                    class="group flex min-w-[64px] flex-1 flex-col items-center rounded-2xl border px-3 py-2.5 transition"
+                                    class="group flex min-w-[64px] flex-1 flex-col items-center rounded-2xl border px-2 py-4 transition"
                                     :class="selected === day.date
                                         ? 'border-dark-green bg-dark-green text-white'
                                         : 'border-border-soft bg-white text-dark-green hover:border-dark-green/30'"
                                 >
-                                    <span class="text-[11px] font-bold uppercase tracking-wide"
+                                    <span class="text-[9px] font-bold uppercase tracking-wide"
                                         :class="selected === day.date ? 'text-lime-accent' : 'text-gray-soft'"
                                         x-text="day.day"></span>
                                     <span class="mt-0.5 text-sm font-bold" x-text="day.date_label"></span>
