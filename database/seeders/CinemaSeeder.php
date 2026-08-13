@@ -36,9 +36,9 @@ class CinemaSeeder extends Seeder
         );
 
         $studios = collect([
-            ['name' => 'Studio 1', 'total_rows' => 5, 'total_columns' => 8],
-            ['name' => 'Studio 2', 'total_rows' => 6, 'total_columns' => 8],
-            ['name' => 'Studio 3', 'total_rows' => 4, 'total_columns' => 6],
+            ['name' => 'Studio 1', 'total_rows' => 11, 'total_columns' => 15, 'custom_seats' => true],
+            ['name' => 'Studio 2', 'total_rows' => 6, 'total_columns' => 8, 'custom_seats' => false],
+            ['name' => 'Studio 3', 'total_rows' => 4, 'total_columns' => 6, 'custom_seats' => false],
         ])->map(function ($data) {
             $studio = Studio::firstOrCreate(
                 ['name' => $data['name']],
@@ -49,7 +49,12 @@ class CinemaSeeder extends Seeder
                 ]
             );
 
-            $this->seedSeats($studio->id, $data['total_rows'], $data['total_columns']);
+            if ($data['custom_seats']) {
+                Seat::where('studio_id', $studio->id)->delete();
+                $this->seedCustomSeats($studio->id, $data['total_rows'], $data['total_columns']);
+            } else {
+                $this->seedSeats($studio->id, $data['total_rows'], $data['total_columns']);
+            }
 
             return $studio;
         });
@@ -106,6 +111,38 @@ class CinemaSeeder extends Seeder
                     ['studio_id' => $studioId, 'row_number' => $row, 'seat_number' => $col],
                     ['label' => $label]
                 );
+            }
+        }
+    }
+
+    /**
+     * Layout khusus Studio 1:
+     * Row A-B (1-2): seat 1-15
+     * Row C-K (3-11): seat 3-15 (seat 1-2 tidak ada / gang tengah)
+     */
+    private function seedCustomSeats(int $studioId, int $rows, int $columns): void
+    {
+        for ($row = 1; $row <= $rows; $row++) {
+            $rowLabel = chr(64 + $row);
+            
+            if ($row <= 2) {
+                // Row A-B: seats 1-15
+                for ($col = 1; $col <= $columns; $col++) {
+                    $label = $rowLabel.$col;
+                    Seat::firstOrCreate(
+                        ['studio_id' => $studioId, 'row_number' => $row, 'seat_number' => $col],
+                        ['label' => $label]
+                    );
+                }
+            } else {
+                // Row C-K: seats 3-15 (gang di kolom 1-2)
+                for ($col = 3; $col <= $columns; $col++) {
+                    $label = $rowLabel.$col;
+                    Seat::firstOrCreate(
+                        ['studio_id' => $studioId, 'row_number' => $row, 'seat_number' => $col],
+                        ['label' => $label]
+                    );
+                }
             }
         }
     }
