@@ -1,0 +1,147 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\BookingSeat;
+use App\Models\Movie;
+use App\Models\Seat;
+use App\Models\Showtime;
+use App\Models\Studio;
+use App\Models\User;
+use App\Services\MovieCatalogService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
+use Tests\TestCase;
+
+class MovieShowtimeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $studio = Studio::create(['name' => 'Studio 1', 'capacity' => 6, 'total_rows' => 1, 'total_columns' => 6]);
+        foreach (range(1, 6) as $col) {
+            Seat::create(['studio_id' => $studio->id, 'row_number' => 1, 'seat_number' => $col, 'label' => "A{$col}"]);
+        }
+
+        Movie::create([
+            'title' => 'Silent Horizon',
+            'slug' => 'silent-horizon',
+            'synopsis' => 'Sinopsis film',
+            'duration_minutes' => 120,
+            'rating' => '13+',
+            'status' => 'now_showing',
+            'release_date' => now()->subDay(),
+        ]);
+
+        Movie::create([
+            'title' => 'Project Dune',
+            'slug' => 'project-dune',
+            'synopsis' => 'Sinopsis film',
+            'duration_minutes' => 150,
+            'rating' => '13+',
+            'status' => 'upcoming',
+            'release_date' => now()->addWeek(),
+        ]);
+    }
+
+    private function makeShowtime(): Showtime
+    {
+        return Showtime::create([
+            'movie_id' => Movie::where('slug', 'silent-horizon')->first()->id,
+            'studio_id' => Studio::first()->id,
+            'show_date' => now()->addDay()->toDateString(),
+            'start_time' => '19:00',
+            'end_time' => '21:00',
+            'price' => 50000,
+        ]);
+    }
+
+    public function test_homepage_shows_now_showing_and_upcoming(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Silent Horizon')
+            ->assertSee('Project Dune')
+            ->assertSee('Now Showing')
+            ->assertSee('Upcoming');
+    }
+
+    public function test_homepage_uses_redis_cache(): void
+    {
+        $this->get(route('home'))->assertOk();
+
+        $this->assertTrue(Cache::has(MovieCatalogService::NOW_SHOWING_KEY));
+    }
+
+    public function test_movie_detail_page_shows_showtimes(): void
+    {
+        $showtime = $this->makeShowtime();
+
+        $this->get(route('movies.show', 'silent-horizon'))
+            ->assertOk()
+            ->assertSee('Silent Horizon')
+            ->assertSee('Studio 1')
+            ->assertSee('Rp 50.000');
+    }
+
+    public function test_movie_not_found_returns_404(): void
+    {
+        $this->get(route('movies.show', 'tidak-ada'))->assertNotFound();
+    }
+
+    public function test_seats_page_shows_seat_grid(): void
+    {
+        $showtime = $this->makeShowtime();
+
+        $this->get(route('showtimes.seats', $showtime))
+            ->assertOk()
+            ->assertSee('Pilih Kursi')
+            ->assertSee('A1')
+            ->assertSee('A6');
+    }
+
+    public function test_paid_seat_is_marked_sold(): void
+    {
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        $user = User::factory()->create();
+        $booking = Booking::create([
+            'booking_code' => 'TIX-TEST-001',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'total_amount' => 50000,
+            'status' => Booking::STATUS_PAID,
+        ]);
+        BookingSeat::create([
+            'booking_id' => $booking->id,
+            'seat_id' => $seat->id,
+            'seat_label' => $seat->label,
+            'price_at_purchase' => 50000,
+            'status' => 'sold',
+        ]);
+
+        $this->get(route('showtimes.seats', $showtime))
+            ->assertOk()
+            ->assertSee('Terjual');
+    }
+
+    public function test_locked_seat_is_marked_locked(): void
+    {
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        Redis::set("lock:showtime:{$showtime->id}:seat:{$seat->id}", 'user:1', 'EX', 600);
+
+        $this->get(route('showtimes.seats', $showtime))
+            ->assertOk()
+            ->assertSee('Diproses');
+
+        Redis::del("lock:showtime:{$showtime->id}:seat:{$seat->id}");
+    }
+}
