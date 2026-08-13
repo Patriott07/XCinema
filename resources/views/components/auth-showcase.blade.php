@@ -1,6 +1,11 @@
 <aside
     class="relative hidden overflow-hidden bg-dark-green text-white lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14"
-    x-data="showcaseCarousel()"
+    x-data="showcaseCarousel(@js($featuredMovies->map(fn ($m) => [
+        'title' => $m->title,
+        'meta' => $m->duration_minutes . ' min',
+        'rating' => $m->rating ?? 'SU',
+        'poster' => $m->poster_url ?: 'https://picsum.photos/seed/' . urlencode($m->title) . '/400/600',
+    ])->values()))"
     x-init="start()"
 >
     <div class="absolute inset-0 opacity-[0.06]" style="background-image: radial-gradient(#9FE870 1px, transparent 1px); background-size: 24px 24px;"></div>
@@ -54,7 +59,7 @@
                             x-text="film.rating"></span>
                     </div>
                     <p class="mt-2 truncate text-sm font-semibold" x-text="film.title"></p>
-                    <p class="text-xs text-white/50" x-text="film.genre"></p>
+                    <p class="text-xs text-white/50" x-text="film.meta"></p>
                 </div>
             </template>
         </div>
@@ -63,14 +68,7 @@
 
 @push('scripts')
 <script>
-    function showcaseCarousel() {
-        const films = [
-            { title: 'Silent Horizon', genre: 'Sci-Fi', rating: '13+', poster: 'https://picsum.photos/seed/silent/400/600' },
-            { title: 'The Last Outpost', genre: 'Action', rating: 'SU', poster: 'https://picsum.photos/seed/outpost/400/600' },
-            { title: 'Neon District', genre: 'Thriller', rating: '17+', poster: 'https://picsum.photos/seed/neon/400/600' },
-            { title: 'Project Dune', genre: 'Adventure', rating: '13+', poster: 'https://picsum.photos/seed/dune/400/600' },
-        ];
-
+    function showcaseCarousel(films) {
         return {
             films,
             active: 0,

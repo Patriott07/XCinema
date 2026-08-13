@@ -20,7 +20,7 @@
             @yield('content')
         </main>
 
-        <x-auth-showcase />
+        <x-auth-showcase :featured-movies="$featuredMovies ?? collect()" />
     </div>
 
     @stack('scripts')
