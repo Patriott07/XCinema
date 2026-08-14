@@ -236,6 +236,27 @@ class BookingTicketTest extends TestCase
         $this->assertSame(Booking::STATUS_EXPIRED, $booking->fresh()->status);
     }
 
+    public function test_checkout_page_renders_with_snacks(): void
+    {
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+        $snack = Snack::create([
+            'name' => 'Popcorn Reguler',
+            'emoji' => '🍿',
+            'price' => 25000,
+            'is_active' => true,
+        ]);
+
+        Redis::set("lock:showtime:{$showtime->id}:seat:{$seat->id}", (string) $user->id, 'EX', 600);
+
+        $this->actingAs($user)
+            ->get(route('booking.checkout', ['showtime' => $showtime->id]).'?seat_ids%5B%5D='.$seat->id)
+            ->assertOk()
+            ->assertSee('Pesan Makanan', false)
+            ->assertSee($snack->name);
+    }
+
     public function test_checkout_process_with_snacks_builds_booking_and_pickup_code(): void
     {
         $user = User::factory()->create();
