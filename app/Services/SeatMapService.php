@@ -19,6 +19,8 @@ class SeatMapService
      */
     public function forShowtime(Showtime $showtime): array
     {
+        Booking::expireStalePending();
+
         $activeBookings = Booking::activeForShowtime($showtime->id)
             ->with('bookingSeats')
             ->get();

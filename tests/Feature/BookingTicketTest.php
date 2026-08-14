@@ -182,4 +182,56 @@ class BookingTicketTest extends TestCase
             ->assertOk()
             ->assertDontSee($booking->booking_code);
     }
+
+    public function test_stale_pending_booking_is_auto_expired_when_viewing_my_tickets(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->created_at = now()->subMinutes(20); $booking->save();
+
+        $this->actingAs($user)
+            ->get(route('my-tickets'))
+            ->assertOk()
+            ->assertSee('KEDALUWARSA');
+
+        $this->assertSame(Booking::STATUS_EXPIRED, $booking->fresh()->status);
+    }
+
+    public function test_confirm_is_rejected_for_expired_booking(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->created_at = now()->subMinutes(20); $booking->save();
+
+        $this->actingAs($user)
+            ->postJson(route('booking.confirm', $booking->booking_code))
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame(Booking::STATUS_EXPIRED, $booking->fresh()->status);
+    }
+
+    public function test_command_expires_stale_pending_bookings(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->created_at = now()->subMinutes(20); $booking->save();
+
+        $this->artisan('bookings:expire')->assertSuccessful();
+
+        $this->assertSame(Booking::STATUS_EXPIRED, $booking->fresh()->status);
+    }
+
+    public function test_seats_page_lazy_expires_stale_pending_booking(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->created_at = now()->subMinutes(20); $booking->save();
+
+        $this->actingAs($user)
+            ->get(route('booking.seats', $booking->showtime_id))
+            ->assertOk();
+
+        $this->assertSame(Booking::STATUS_EXPIRED, $booking->fresh()->status);
+    }
 }

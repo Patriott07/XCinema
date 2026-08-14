@@ -72,6 +72,8 @@ class CheckoutController extends Controller
 
     public function process(Request $request, int $showtimeId, MidtransService $midtrans): JsonResponse
     {
+        Booking::expireStalePending();
+
         $request->validate([
             'seat_ids' => 'required|array|min:1|max:8',
             'seat_ids.*' => 'integer|exists:seats,id',
@@ -180,13 +182,28 @@ class CheckoutController extends Controller
 
     public function pending(string $code): View
     {
-        $booking = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])->where('booking_code', $code)->firstOrFail();
+        Booking::expireStalePending();
+
+        $booking = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])
+            ->where('booking_code', $code)
+            ->firstOrFail();
+
+        if ($booking->isPaid()) {
+            return redirect()->route('booking.success', $booking->booking_code);
+        }
+
+        if ($booking->isExpired()) {
+            return redirect()->route('my-tickets')
+                ->with('status', 'Pemesanan '.$booking->booking_code.' kedaluwarsa karena pembayaran tidak diselesaikan dalam 15 menit.');
+        }
 
         return view('booking.pending', ['booking' => $booking]);
     }
 
     public function myTickets(): View
     {
+        Booking::expireStalePending();
+
         $bookings = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])
             ->where('user_id', Auth::id())
             ->orderByDesc('created_at')
@@ -201,6 +218,8 @@ class CheckoutController extends Controller
      */
     public function confirm(string $code): JsonResponse
     {
+        Booking::expireStalePending();
+
         $booking = Booking::where('booking_code', $code)->firstOrFail();
 
         if ($booking->user_id !== Auth::id()) {
@@ -212,7 +231,9 @@ class CheckoutController extends Controller
         }
 
         if ($booking->status !== Booking::STATUS_PENDING) {
-            return response()->json(['success' => false, 'message' => 'Status pesanan tidak valid.'], 422);
+            return response()->json(['success' => false, 'message' => $booking->isExpired()
+                ? 'Pesanan sudah kedaluwarsa. Silakan pilih kursi kembali.'
+                : 'Status pesanan tidak valid.'], 422);
         }
 
         $this->markAsPaid($booking);

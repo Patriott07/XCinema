@@ -6,6 +6,7 @@ use App\Models\Booking;
 use Illuminate\Support\Facades\Log;
 use Midtrans\Config;
 use Midtrans\Snap;
+use Midtrans\Transaction;
 
 class MidtransService
 {
@@ -90,5 +91,27 @@ class MidtransService
     public function isConfigured(): bool
     {
         return ! empty(config('midtrans.server_key')) && ! empty(config('midtrans.client_key'));
+    }
+
+    /**
+     * Gagalkan transaksi Midtrans (expire) agar user tidak bisa menyelesaikan
+     * pembayaran setelah melewati batas waktu. Mengembalikan false jika lemparan
+     * exception (mis. transaksi sudah settlement) — tidak fatal.
+     */
+    public function expireTransaction(string $orderId): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+
+        try {
+            Transaction::expire($orderId);
+
+            return true;
+        } catch (\Exception $e) {
+            Log::warning("Midtrans expire gagal {$orderId}: ".$e->getMessage());
+
+            return false;
+        }
     }
 }

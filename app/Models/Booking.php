@@ -19,6 +19,11 @@ class Booking extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    /**
+     * Batas waktu pembayaran (menit), sinkron dengan custom_expiry Snap.
+     */
+    public const PAYMENT_EXPIRY_MINUTES = 15;
+
     protected $fillable = [
         'booking_code',
         'user_id',
@@ -60,9 +65,27 @@ class Booking extends Model
         return $this->status === self::STATUS_PAID;
     }
 
+    public function isExpired(): bool
+    {
+        return $this->status === self::STATUS_EXPIRED;
+    }
+
     public static function activeForShowtime(int $showtimeId): \Illuminate\Database\Eloquent\Builder
     {
         return static::where('showtime_id', $showtimeId)
             ->whereNotIn('status', [self::STATUS_EXPIRED, self::STATUS_CANCELLED]);
+    }
+
+    /**
+     * Tandai booking pending yang sudah melewati batas waktu pembayaran
+     * sebagai expired. Bekerja "lazy" (dipanggil saat akses terkait).
+     *
+     * @return int jumlah booking yang diexpire
+     */
+    public static function expireStalePending(int $minutes = self::PAYMENT_EXPIRY_MINUTES): int
+    {
+        return static::where('status', self::STATUS_PENDING)
+            ->where('created_at', '<', now()->subMinutes($minutes))
+            ->update(['status' => self::STATUS_EXPIRED]);
     }
 }
