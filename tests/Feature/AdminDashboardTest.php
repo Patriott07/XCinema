@@ -1,0 +1,287 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\BookingSeat;
+use App\Models\Movie;
+use App\Models\Seat;
+use App\Models\Showtime;
+use App\Models\Snack;
+use App\Models\Studio;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class AdminDashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Studio $studio;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->studio = Studio::create(['name' => 'Studio 1', 'capacity' => 6, 'total_rows' => 1, 'total_columns' => 6]);
+        foreach (range(1, 6) as $col) {
+            Seat::create(['studio_id' => $this->studio->id, 'row_number' => 1, 'seat_number' => $col, 'label' => "A{$col}"]);
+        }
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['role' => 'admin']);
+    }
+
+    private function makeMovie(string $title = 'Silent Horizon'): Movie
+    {
+        return Movie::create([
+            'title' => $title,
+            'slug' => strtolower(str_replace(' ', '-', $title)),
+            'synopsis' => 'Sinopsis',
+            'duration_minutes' => 120,
+            'rating' => '13+',
+            'status' => 'now_showing',
+            'release_date' => now()->subDay(),
+        ]);
+    }
+
+    private function makeShowtime(?Movie $movie = null): Showtime
+    {
+        return Showtime::create([
+            'movie_id' => ($movie ?? $this->makeMovie())->id,
+            'studio_id' => $this->studio->id,
+            'show_date' => now()->addDay()->toDateString(),
+            'start_time' => '19:00',
+            'end_time' => '21:00',
+            'price' => 40000,
+        ]);
+    }
+
+    public function test_guest_is_redirected_from_admin_dashboard(): void
+    {
+        $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    }
+
+    public function test_customer_cannot_access_admin_pages(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('admin.dashboard'))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_view_all_dashboard_pages(): void
+    {
+        $this->makeShowtime();
+        Snack::create(['name' => 'Popcorn', 'price' => 25000, 'is_active' => true]);
+
+        $admin = $this->admin();
+
+        foreach ([
+            'admin.dashboard',
+            'admin.movies.index',
+            'admin.movies.create',
+            'admin.showtimes.index',
+            'admin.showtimes.create',
+            'admin.snacks.index',
+            'admin.snacks.create',
+            'admin.bookings.index',
+            'admin.users.index',
+        ] as $route) {
+            $this->actingAs($admin)->get(route($route))->assertOk();
+        }
+    }
+
+    public function test_admin_can_create_and_edit_movie(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.movies.store'), [
+                'title' => 'Neon District',
+                'synopsis' => 'Sinopsis',
+                'duration_minutes' => 105,
+                'rating' => '17+',
+                'status' => 'upcoming',
+                'release_date' => now()->addDay()->toDateString(),
+            ])
+            ->assertRedirect(route('admin.movies.index'));
+
+        $movie = Movie::where('slug', 'neon-district')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put(route('admin.movies.update', $movie), [
+                'title' => 'Neon District 2',
+                'synopsis' => 'Sinopsis',
+                'duration_minutes' => 110,
+                'rating' => '17+',
+                'status' => 'upcoming',
+                'release_date' => now()->addDay()->toDateString(),
+            ])
+            ->assertRedirect(route('admin.movies.index'));
+
+        $this->assertDatabaseHas('movies', ['title' => 'Neon District 2']);
+    }
+
+    public function test_showtime_overlap_is_rejected(): void
+    {
+        $admin = $this->admin();
+        $this->makeShowtime();
+        $movie = $this->makeMovie('The Last Outpost');
+
+        $res = $this->actingAs($admin)
+            ->post(route('admin.showtimes.store'), [
+                'movie_id' => $movie->id,
+                'studio_id' => $this->studio->id,
+                'show_date' => now()->addDay()->toDateString(),
+                'start_time' => '20:00',
+                'end_time' => '22:00',
+                'price' => 45000,
+            ]);
+
+        $res->assertSessionHasErrors('overlap');
+    }
+
+    public function test_showtime_creation_succeeds_without_overlap(): void
+    {
+        $admin = $this->admin();
+        $this->makeShowtime();
+        $movie = $this->makeMovie('The Last Outpost');
+
+        $this->actingAs($admin)
+            ->post(route('admin.showtimes.store'), [
+                'movie_id' => $movie->id,
+                'studio_id' => $this->studio->id,
+                'show_date' => now()->addDay()->toDateString(),
+                'start_time' => '21:30',
+                'end_time' => '23:30',
+                'price' => 45000,
+            ])
+            ->assertRedirect(route('admin.showtimes.index'));
+
+        $this->assertDatabaseCount('showtimes', 2);
+    }
+
+    public function test_admin_can_create_snack_with_uploaded_photo(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $image = new UploadedFile(
+            tempnam(sys_get_temp_dir(), 'snack'),
+            'popcorn.png',
+            'image/png',
+            null,
+            true
+        );
+        file_put_contents($image->getPathname(), $png);
+
+        $this->actingAs($admin)
+            ->post(route('admin.snacks.store'), [
+                'name' => 'Popcorn Jumbo',
+                'emoji' => '🍿',
+                'description' => 'Popcorn 64oz',
+                'price' => 45000,
+                'image' => $image,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.snacks.index'));
+
+        $snack = Snack::where('name', 'Popcorn Jumbo')->firstOrFail();
+        $this->assertNotNull($snack->image_url);
+        $this->assertStringContainsString('/storage/snack-images/', $snack->image_url);
+        $this->assertNotEmpty(Storage::disk('public')->allFiles('snack-images'));
+    }
+
+    public function test_admin_can_cancel_pending_booking(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        $booking = Booking::create([
+            'booking_code' => 'EC-ADMIN01',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'status' => Booking::STATUS_PENDING,
+            'total_amount' => 40000,
+            'discount_amount' => 0,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'customer_phone' => '081234567890',
+        ]);
+
+        BookingSeat::create([
+            'booking_id' => $booking->id,
+            'seat_id' => $seat->id,
+            'seat_label' => $seat->label,
+            'price_at_purchase' => $showtime->price,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.bookings.show', $booking))
+            ->assertOk()
+            ->assertSee('EC-ADMIN01');
+
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.cancel', $booking))
+            ->assertRedirect();
+
+        $this->assertSame(Booking::STATUS_CANCELLED, $booking->fresh()->status);
+    }
+
+    public function test_paid_booking_cannot_be_cancelled(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        $booking = Booking::create([
+            'booking_code' => 'EC-ADMIN02',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'status' => Booking::STATUS_PAID,
+            'total_amount' => 40000,
+            'discount_amount' => 0,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'customer_phone' => '081234567890',
+            'paid_at' => now(),
+        ]);
+
+        BookingSeat::create([
+            'booking_id' => $booking->id,
+            'seat_id' => $seat->id,
+            'seat_label' => $seat->label,
+            'price_at_purchase' => $showtime->price,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.cancel', $booking))
+            ->assertRedirect();
+
+        $this->assertSame(Booking::STATUS_PAID, $booking->fresh()->status);
+    }
+
+    public function test_movie_with_showtimes_cannot_be_deleted(): void
+    {
+        $admin = $this->admin();
+        $this->makeShowtime();
+
+        $movie = Movie::where('status', 'now_showing')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->delete(route('admin.movies.destroy', $movie))
+            ->assertRedirect(route('admin.movies.index'));
+
+        $this->assertDatabaseHas('movies', ['id' => $movie->id]);
+    }
+}

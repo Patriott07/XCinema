@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminBookingController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminMovieController;
+use App\Http\Controllers\Admin\AdminShowtimeController;
+use App\Http\Controllers\Admin\AdminSnackController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
@@ -35,10 +41,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/my-tickets', [CheckoutController::class, 'myTickets'])->name('my-tickets');
 
-    Route::middleware('admin')->group(function () {
-        Route::get('/admin/dashboard', function () {
-            return view('admin.placeholder');
-        })->name('admin.dashboard');
+    Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+        Route::resource('movies', AdminMovieController::class)->except(['show']);
+        Route::resource('showtimes', AdminShowtimeController::class)->except(['show']);
+        Route::resource('snacks', AdminSnackController::class)->except(['show']);
+        Route::resource('bookings', AdminBookingController::class)->only(['index', 'show']);
+        Route::post('/bookings/{booking}/cancel', [AdminBookingController::class, 'cancel'])->name('bookings.cancel');
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
     });
 
     Route::prefix('booking')->name('booking.')->group(function () {

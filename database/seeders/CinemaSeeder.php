@@ -81,14 +81,14 @@ class CinemaSeeder extends Seeder
         });
 
         $snacks = [
-            ['name' => 'Popcorn Reguler', 'description' => 'Popcorn buttery 32oz', 'price' => 25000, 'emoji' => '🍿'],
-            ['name' => 'Popcorn Jumbo', 'description' => 'Popcorn buttery 64oz, cukup untuk berbagi', 'price' => 45000, 'emoji' => '🍿'],
-            ['name' => 'Soda Reguler', 'description' => 'Soda dingin dengan es', 'price' => 20000, 'emoji' => '🥤'],
-            ['name' => 'Air Mineral', 'description' => 'Air mineral kemasan 600ml', 'price' => 12000, 'emoji' => '💧'],
-            ['name' => 'Es Teh Manis', 'description' => 'Teh manis dingin', 'price' => 18000, 'emoji' => '🍵'],
-            ['name' => 'Combo Popcorn + Soda', 'description' => 'Popcorn reguler + soda reguler (hemat Rp5.000)', 'price' => 40000, 'emoji' => '🍿🥤'],
-            ['name' => 'Cokelat Bar', 'description' => 'Cokelat batang premium', 'price' => 15000, 'emoji' => '🍫'],
-            ['name' => 'Kentang Goreng', 'description' => 'Kentang goreng crispy dengan saus', 'price' => 30000, 'emoji' => '🍟'],
+            ['name' => 'Popcorn Reguler', 'description' => 'Popcorn buttery 32oz', 'price' => 25000, 'emoji' => '🍿', 'image_url' => 'https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?w=400&q=80'],
+            ['name' => 'Popcorn Jumbo', 'description' => 'Popcorn buttery 64oz, cukup untuk berbagi', 'price' => 45000, 'emoji' => '🍿', 'image_url' => 'https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?w=400&q=80'],
+            ['name' => 'Soda Reguler', 'description' => 'Soda dingin dengan es', 'price' => 20000, 'emoji' => '🥤', 'image_url' => 'https://images.unsplash.com/photo-1554866585-cd94860890b7?w=400&q=80'],
+            ['name' => 'Air Mineral', 'description' => 'Air mineral kemasan 600ml', 'price' => 12000, 'emoji' => '💧', 'image_url' => 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400&q=80'],
+            ['name' => 'Es Teh Manis', 'description' => 'Teh manis dingin', 'price' => 18000, 'emoji' => '🍵', 'image_url' => 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=400&q=80'],
+            ['name' => 'Combo Popcorn + Soda', 'description' => 'Popcorn reguler + soda reguler (hemat Rp5.000)', 'price' => 40000, 'emoji' => '🍿🥤', 'image_url' => 'https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?w=400&q=80'],
+            ['name' => 'Cokelat Bar', 'description' => 'Cokelat batang premium', 'price' => 15000, 'emoji' => '🍫', 'image_url' => 'https://images.unsplash.com/photo-1549007994-cb92caebd54b?w=400&q=80'],
+            ['name' => 'Kentang Goreng', 'description' => 'Kentang goreng crispy dengan saus', 'price' => 30000, 'emoji' => '🍟', 'image_url' => 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=400&q=80'],
         ];
 
         foreach ($snacks as $snack) {
@@ -98,7 +98,7 @@ class CinemaSeeder extends Seeder
                     'emoji' => $snack['emoji'],
                     'description' => $snack['description'],
                     'price' => $snack['price'],
-                    'image_url' => null,
+                    'image_url' => $snack['image_url'],
                     'is_active' => true,
                 ]
             );

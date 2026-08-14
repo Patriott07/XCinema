@@ -59,7 +59,12 @@
             <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                 <template x-for="snack in snacks" :key="snack.id">
                     <div class="flex flex-col rounded-2xl border border-gray-100 bg-gray-50 p-3 transition hover:border-lime-accent/60">
-                        <div class="text-3xl" x-text="snack.emoji || '🍴'"></div>
+                        <div class="relative h-28 w-full overflow-hidden rounded-xl bg-gray-100">
+                            <img x-show="snack.image_url" :src="snack.image_url" @error="snack.image_url = null"
+                                :alt="snack.name" class="h-full w-full object-cover">
+                            <div x-show="!snack.image_url" class="grid h-full w-full place-items-center text-3xl"
+                                x-text="snack.emoji || '🍴'"></div>
+                        </div>
                         <p class="mt-2 text-sm font-semibold text-dark-green" x-text="snack.name"></p>
                         <p class="mt-0.5 text-xs text-gray-500" x-text="snack.description"></p>
                         <div class="mt-3 flex items-center justify-between">
