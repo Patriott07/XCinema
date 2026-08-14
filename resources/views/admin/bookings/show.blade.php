@@ -20,6 +20,20 @@
                 </button>
             </form>
         @endif
+        <div class="flex items-center gap-2">
+            <a href="{{ route('admin.bookings.edit', $booking) }}" class="flex items-center gap-2 rounded-full border border-stone-200 bg-white px-5 py-2 text-sm font-semibold text-dark-green transition hover:bg-ink">
+                <x-icon name="pencil" class="h-4 w-4" />
+                Edit
+            </a>
+            <form method="POST" action="{{ route('admin.bookings.destroy', $booking) }}" onsubmit="return confirm('Hapus pemesanan {{ $booking->booking_code }}?')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="flex items-center gap-2 rounded-full border border-red-100 bg-white px-5 py-2 text-sm font-semibold text-red-500 transition hover:bg-red-500 hover:text-white">
+                    <x-icon name="trash-2" class="h-4 w-4" />
+                    Hapus
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-3">

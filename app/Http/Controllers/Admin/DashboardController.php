@@ -60,6 +60,16 @@ class DashboardController extends Controller
             ->take(8)
             ->get();
 
+        $analytics = [
+            'avg_occupancy' => $avgOccupancy,
+            'revenue_today' => $revenueToday,
+            'active_movies' => $activeMovies,
+            'pending_count' => $pendingCount,
+            'pending_amount' => $pendingAmount,
+            'unsold_prime_seats' => $this->unsoldPrimeSeats(),
+            'weekend_projection' => $this->weekendProjection(),
+        ];
+
         return view('admin.dashboard', compact(
             'revenueToday',
             'ticketsPaidToday',
@@ -71,8 +81,57 @@ class DashboardController extends Controller
             'avgOccupancy',
             'cashflowByStatus',
             'salesByFormat',
-            'recentBookings'
+            'recentBookings',
+            'analytics'
         ));
+    }
+
+    /**
+     * Kursi prime (baris tengah, kolom tengah) yang belum terisi pada jadwal mendatang.
+     */
+    private function unsoldPrimeSeats(): int
+    {
+        $upcoming = Showtime::with(['studio.seats', 'seatsSold'])
+            ->where('show_date', '>=', today()->toDateString())
+            ->get();
+
+        $sold = collect();
+        foreach ($upcoming as $showtime) {
+            foreach ($showtime->seatsSold as $bookingSeat) {
+                $sold->push($bookingSeat->seat_id);
+            }
+        }
+
+        $prime = 0;
+        foreach ($upcoming as $showtime) {
+            if (! $showtime->studio) {
+                continue;
+            }
+            $rows = $showtime->studio->total_rows;
+            $cols = $showtime->studio->total_columns;
+            foreach ($showtime->studio->seats as $seat) {
+                $isMiddleRow = abs($seat->row_number - ($rows + 1) / 2) < 1.0;
+                $isMiddleCol = abs($seat->seat_number - ($cols + 1) / 2) < 1.0;
+                if (($isMiddleRow || $isMiddleCol) && ! $sold->contains($seat->id)) {
+                    $prime++;
+                }
+            }
+        }
+
+        return $prime;
+    }
+
+    /**
+     * Estimasi pendapatan akhir pekan berdasarkan rata-rata 7 hari terakhir.
+     */
+    private function weekendProjection(): int
+    {
+        $avgDaily = Booking::where('status', Booking::STATUS_PAID)
+            ->where('paid_at', '>=', now()->subDays(7))
+            ->pluck('total_amount')
+            ->avg();
+
+        return (int) round(($avgDaily ?: 0) * 1.35);
     }
 
     /**

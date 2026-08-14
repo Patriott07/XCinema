@@ -23,10 +23,11 @@
     </form>
 
     <div class="ml-auto flex shrink-0 items-center gap-2">
-        <button type="button" class="relative grid h-10 w-10 place-items-center rounded-full border border-stone-200 bg-white text-dark-green transition hover:bg-ink">
+        <a href="{{ route('admin.bookings.index', ['status' => 'pending']) }}" title="Lihat pesanan menunggu pembayaran"
+            class="relative grid h-10 w-10 place-items-center rounded-full border border-stone-200 bg-white text-dark-green transition hover:bg-ink">
             <x-icon name="bell" class="h-4 w-4" />
             <span class="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-red-500 text-[9px] font-bold text-white">1</span>
-        </button>
+        </a>
 
         <a href="{{ route('admin.bookings.export', request()->only(['status', 'search'])) }}"
             class="hidden items-center gap-2 rounded-full border border-stone-200 bg-white px-4 py-2.5 text-sm font-semibold text-dark-green transition hover:bg-ink md:flex">

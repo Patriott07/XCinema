@@ -8,14 +8,14 @@
             <h1 class="font-display text-2xl font-bold text-dark-green">Bookings & Tickets</h1>
             <p class="mt-1 text-sm text-gray-soft">{{ $bookings->total() }} pemesanan · pantau dan kelola seluruh order tiket</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('admin.bookings.export', request()->only(['status', 'search'])) }}"
                 class="flex items-center gap-2 rounded-full border border-stone-200 bg-white px-4 py-2.5 text-sm font-semibold text-dark-green transition hover:bg-ink">
                 <x-icon name="download" class="h-4 w-4" />
                 Export CSV
             </a>
-            <a href="{{ route('admin.dashboard') }}" class="rounded-full bg-dark-green px-5 py-2.5 text-sm font-semibold text-lime-accent transition hover:opacity-90">
-                Overview
+            <a href="{{ route('admin.bookings.create') }}" class="rounded-full bg-dark-green px-5 py-2.5 text-sm font-semibold text-lime-accent transition hover:opacity-90">
+                + New Booking
             </a>
         </div>
     </div>
@@ -84,6 +84,18 @@
                                         class="grid h-8 w-8 place-items-center rounded-full border border-border-soft text-gray-soft transition hover:bg-ink hover:text-dark-green">
                                         <x-icon name="eye" class="h-4 w-4" />
                                     </a>
+                                    <a href="{{ route('admin.bookings.edit', $booking) }}" title="Edit"
+                                        class="grid h-8 w-8 place-items-center rounded-full border border-border-soft text-gray-soft transition hover:bg-ink hover:text-dark-green">
+                                        <x-icon name="pencil" class="h-4 w-4" />
+                                    </a>
+                                    <form method="POST" action="{{ route('admin.bookings.destroy', $booking) }}" onsubmit="return confirm('Hapus pemesanan {{ $booking->booking_code }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" title="Hapus"
+                                            class="grid h-8 w-8 place-items-center rounded-full border border-border-soft text-gray-soft transition hover:bg-red-50 hover:text-red-600">
+                                            <x-icon name="trash-2" class="h-4 w-4" />
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

@@ -88,6 +88,14 @@ class Booking extends Model
         return 'FM-'.strtoupper(Str::random(6));
     }
 
+    /**
+     * Kode booking unik format EC-XXXXXXXX.
+     */
+    public static function generateBookingCode(): string
+    {
+        return 'EC-'.Str::upper(Str::random(8));
+    }
+
     public function isPaid(): bool
     {
         return $this->status === self::STATUS_PAID;

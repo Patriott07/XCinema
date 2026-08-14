@@ -48,9 +48,10 @@ Route::middleware('auth')->group(function () {
         Route::resource('showtimes', AdminShowtimeController::class)->except(['show']);
         Route::resource('snacks', AdminSnackController::class)->except(['show']);
         Route::get('/bookings/export', [BookingManagementController::class, 'export'])->name('bookings.export');
-        Route::resource('bookings', BookingManagementController::class)->only(['index', 'show']);
+        Route::get('/bookings/seat-map', [BookingManagementController::class, 'seatMap'])->name('bookings.seat-map');
+        Route::resource('bookings', BookingManagementController::class);
         Route::post('/bookings/{booking}/cancel', [BookingManagementController::class, 'cancel'])->name('bookings.cancel');
-        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::resource('users', AdminUserController::class)->except(['show']);
     });
 
     Route::prefix('booking')->name('booking.')->group(function () {

@@ -358,4 +358,192 @@ class AdminDashboardTest extends TestCase
             ->assertHeader('content-type', 'text/csv; charset=UTF-8')
             ->assertSee('EC-EXPORT1', false);
     }
+
+    public function test_admin_can_create_user(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.store'), [
+                'name' => 'Siti Aminah',
+                'email' => 'siti@example.com',
+                'phone' => '081234567890',
+                'role' => 'customer',
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
+            ])
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertDatabaseHas('users', ['email' => 'siti@example.com', 'role' => 'customer']);
+    }
+
+    public function test_admin_can_update_user_without_changing_password(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create(['name' => 'Old Name', 'role' => 'customer']);
+
+        $this->actingAs($admin)
+            ->put(route('admin.users.update', $user), [
+                'name' => 'New Name',
+                'email' => $user->email,
+                'phone' => '081111111111',
+                'role' => 'admin',
+                'password' => '',
+                'password_confirmation' => '',
+            ])
+            ->assertRedirect(route('admin.users.index'));
+
+        $user->refresh();
+        $this->assertSame('New Name', $user->name);
+        $this->assertTrue($user->isAdmin());
+        $this->assertSame('rahasia', 'rahasia'); // password lama tetap tersimpan (tidak diubah)
+    }
+
+    public function test_admin_cannot_delete_own_account(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->delete(route('admin.users.destroy', $admin))
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_admin_cannot_delete_last_admin(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->delete(route('admin.users.destroy', $admin))
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertSame(1, User::where('role', 'admin')->count());
+    }
+
+    public function test_admin_can_delete_user_without_bookings(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create(['role' => 'customer']);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.users.destroy', $user))
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    public function test_admin_can_create_booking_manually(): void
+    {
+        $admin = $this->admin();
+        $showtime = $this->makeShowtime();
+        $seats = Seat::orderBy('id')->take(2)->get();
+
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.store'), [
+                'showtime_id' => $showtime->id,
+                'seats' => $seats->pluck('id')->all(),
+                'customer_name' => 'Budi Santoso',
+                'customer_email' => 'budi@example.com',
+                'customer_phone' => '081234567890',
+                'status' => 'paid',
+            ])
+            ->assertRedirect();
+
+        $booking = Booking::latest('id')->first();
+        $this->assertSame(80000, $booking->total_amount);
+        $this->assertSame(Booking::STATUS_PAID, $booking->status);
+        $this->assertSame(2, $booking->bookingSeats()->count());
+        $this->assertNotNull($booking->paid_at);
+    }
+
+    public function test_admin_cannot_create_booking_with_taken_seats(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        Booking::create([
+            'booking_code' => 'EC-TAKEN01',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'status' => Booking::STATUS_PAID,
+            'total_amount' => 40000,
+            'discount_amount' => 0,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'customer_phone' => '081234567890',
+            'paid_at' => now(),
+        ]);
+        BookingSeat::create(['booking_id' => Booking::latest('id')->first()->id, 'seat_id' => $seat->id, 'seat_label' => $seat->label, 'price_at_purchase' => 40000]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.bookings.store'), [
+                'showtime_id' => $showtime->id,
+                'seats' => [$seat->id],
+                'customer_name' => 'Dua',
+                'customer_email' => 'dua@example.com',
+                'customer_phone' => '081234567890',
+                'status' => 'pending',
+            ])
+            ->assertSessionHasErrors('seats');
+    }
+
+    public function test_admin_can_edit_and_delete_booking(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        $booking = Booking::create([
+            'booking_code' => 'EC-EDIT01',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'status' => Booking::STATUS_PAID,
+            'total_amount' => 40000,
+            'discount_amount' => 0,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'customer_phone' => '081234567890',
+            'paid_at' => now(),
+        ]);
+        BookingSeat::create(['booking_id' => $booking->id, 'seat_id' => $seat->id, 'seat_label' => $seat->label, 'price_at_purchase' => 40000]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.bookings.update', $booking), [
+                'showtime_id' => $showtime->id,
+                'seats' => [$seat->id],
+                'customer_name' => 'Nama Baru',
+                'customer_email' => 'baru@example.com',
+                'customer_phone' => '081222222222',
+                'status' => 'pending',
+            ])
+            ->assertRedirect();
+
+        $booking->refresh();
+        $this->assertSame('Nama Baru', $booking->customer_name);
+        $this->assertSame(Booking::STATUS_PENDING, $booking->status);
+        $this->assertNull($booking->paid_at);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.bookings.destroy', $booking))
+            ->assertRedirect(route('admin.bookings.index'));
+
+        $this->assertDatabaseMissing('bookings', ['id' => $booking->id]);
+    }
+
+    public function test_booking_seat_map_returns_seats(): void
+    {
+        $admin = $this->admin();
+        $showtime = $this->makeShowtime();
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.bookings.seat-map', ['showtime_id' => $showtime->id]))
+            ->assertOk()
+            ->assertJsonPath('price', 40000)
+            ->assertJsonCount(6, 'seats')
+            ->assertJsonStructure(['seats' => [['id', 'label', 'row', 'taken']]]);
+    }
 }

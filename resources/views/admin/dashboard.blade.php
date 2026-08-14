@@ -76,7 +76,7 @@
         </div>
 
         <div>
-            <div class="flex h-full flex-col rounded-3xl bg-[#9FE870] p-6 shadow-sm">
+            <div class="flex h-full flex-col rounded-3xl bg-[#9FE870] p-6 shadow-sm" x-data="aiAssistant(@js($analytics))">
                 <div class="flex items-start justify-between">
                     <div>
                         <h2 class="font-display text-lg font-bold text-dark-green">AI Cinema Assistant</h2>
@@ -88,14 +88,21 @@
                 </div>
 
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <span class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green">⚡ Track Studio Occupancy</span>
-                    <span class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green">⚡ Detect Unsold Prime Seats</span>
-                    <span class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green">⚡ Predict Weekend Revenue</span>
+                    <button type="button" @click="ask('Track Studio Occupancy')" class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white">⚡ Track Studio Occupancy</button>
+                    <button type="button" @click="ask('Detect Unsold Prime Seats')" class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white">⚡ Detect Unsold Prime Seats</button>
+                    <button type="button" @click="ask('Predict Weekend Revenue')" class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white">⚡ Predict Weekend Revenue</button>
                 </div>
 
-                <form @submit.prevent="ask = true" class="mt-auto pt-5">
+                <div x-show="answer" x-transition class="mt-4 rounded-2xl bg-dark-green p-4 text-sm leading-relaxed text-white">
+                    <p class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-lime-accent">
+                        <x-icon name="sparkles" class="h-3.5 w-3.5" /> AI Assistant
+                    </p>
+                    <p class="mt-2" x-text="answer"></p>
+                </div>
+
+                <form @submit.prevent="respond()" class="mt-auto pt-5">
                     <div class="flex items-center gap-2 rounded-full bg-white/80 p-1.5 pl-4">
-                        <input type="text" placeholder="Tanya tentang performa bioskop..."
+                        <input type="text" x-model="query" placeholder="Tanya tentang performa bioskop..."
                             class="w-full bg-transparent text-sm text-dark-green outline-none placeholder:text-dark-green/50" />
                         <button type="submit" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-dark-green text-lime-accent transition hover:opacity-90">
                             <x-icon name="send" class="h-4 w-4" />
@@ -175,6 +182,40 @@
 
 @push('scripts')
 <script>
+    function aiAssistant(analytics) {
+        const rupiah = (v) => 'Rp ' + new Intl.NumberFormat('id-ID').format(v);
+
+        return {
+            analytics,
+            query: '',
+            answer: '',
+
+            ask(phrase) {
+                this.query = phrase;
+                this.respond();
+            },
+
+            respond() {
+                const q = this.query.toLowerCase();
+                const a = this.analytics;
+
+                if (q.includes('okupansi') || q.includes('occupancy') || q.includes('studio')) {
+                    this.answer = 'Rata-rata okupansi studio untuk jadwal mendatang adalah ' + a.avg_occupancy + '%. Saat ini ada ' + a.active_movies + ' film tayang (Now Showing).';
+                } else if (q.includes('prime') || q.includes('kursi') || q.includes('unsold') || q.includes('terjual')) {
+                    this.answer = 'Masih ada sekitar ' + a.unsold_prime_seats + ' kursi prime (baris/tengah) yang belum terisi untuk jadwal mendatang. Pertimbangkan promosi untuk mengisinya.';
+                } else if (q.includes('weekend') || q.includes('prediksi') || q.includes('pendapatan') || q.includes('revenue')) {
+                    this.answer = 'Estimasi pendapatan akhir pekan: ' + rupiah(a.weekend_projection) + ' (rata-rata 7 hari terakhir × 1.35). Pendapatan hari ini: ' + rupiah(a.revenue_today) + '.';
+                } else if (q.includes('pending') || q.includes('menunggu')) {
+                    this.answer = 'Terdapat ' + a.pending_count + ' pesanan menunggu pembayaran senilai ' + rupiah(a.pending_amount) + '. Ingatkan pelanggan sebelum batas 15 menit.';
+                } else if (q.trim() === '') {
+                    this.answer = 'Pilih salah satu pertanyaan cepat di atas, atau ketik pertanyaan tentang okupansi, kursi, pendapatan, atau pesanan pending.';
+                } else {
+                    this.answer = 'Saya dapat membantu analisis: okupansi studio, kursi prime yang belum terjual, prediksi pendapatan weekend, dan status pesanan pending. Coba gunakan kata kunci tersebut.';
+                }
+            },
+        };
+    }
+
     function dashboardCharts(cashflow, formats) {
         return {
             init() {
