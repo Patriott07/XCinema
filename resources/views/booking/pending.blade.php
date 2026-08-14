@@ -54,11 +54,102 @@
             </div>
         </div>
 
-        <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a href="{{ route('my-tickets') }}" class="w-full sm:w-auto rounded-full bg-[#062F28] px-6 py-3 font-semibold text-white transition hover:bg-[#0a4239]">
+        <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3" x-data="pendingPaymentHandler()">
+            <button type="button" @click="pay()" :disabled="processing"
+                class="w-full sm:w-auto rounded-full bg-[#062F28] px-6 py-3 font-semibold text-lime-accent transition hover:bg-[#0a4239] disabled:opacity-50 disabled:cursor-not-allowed">
+                <span x-show="!processing">Bayar Sekarang</span>
+                <span x-show="processing">Memproses...</span>
+            </button>
+            <a href="{{ route('my-tickets') }}" class="w-full sm:w-auto rounded-full border border-gray-300 px-6 py-3 font-semibold text-gray-600 transition hover:bg-gray-50">
                 Lihat Pemesanan Saya
             </a>
         </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('midtrans.client_key') }}"></script>
+<script>
+    function pendingPaymentHandler() {
+        return {
+            processing: false,
+            code: '{{ $booking->booking_code }}',
+            csrf: document.querySelector('meta[name="csrf-token"]')?.content || '',
+
+            async pay() {
+                if (this.processing) return;
+                this.processing = true;
+
+                try {
+                    const res = await fetch('/booking/pay/' + this.code, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': this.csrf,
+                            'Accept': 'application/json',
+                        },
+                    });
+
+                    const data = await res.json();
+
+                    if (!res.ok || !data.success) {
+                        alert(data.message || 'Gagal melanjutkan pembayaran.');
+                        if (data.redirect) {
+                            window.location.href = data.redirect;
+                        }
+                        this.processing = false;
+                        return;
+                    }
+
+                    const snapToken = data.data.snap_token;
+
+                    if (!data.data.midtrans_configured || String(snapToken).startsWith('mock-')) {
+                        alert('Pembayaran berhasil (mode demo). Anda akan dialihkan ke halaman sukses.');
+                        await this.confirm();
+                        return;
+                    }
+
+                    if (typeof window.snap === 'undefined') {
+                        alert('Midtrans Snap gagal dimuat. Silakan refresh halaman.');
+                        this.processing = false;
+                        return;
+                    }
+
+                    window.snap.pay(snapToken, {
+                        onSuccess: () => {
+                            this.confirm();
+                        },
+                        onPending: () => {
+                            this.processing = false;
+                        },
+                        onError: (result) => {
+                            alert('Pembayaran gagal: ' + (result?.status_message || 'Silakan coba lagi.'));
+                            this.processing = false;
+                        },
+                        onClose: () => {
+                            alert('Modal pembayaran ditutup. Selesaikan pembayaran sebelum batas waktu berakhir.');
+                            this.processing = false;
+                        },
+                    });
+                } catch (e) {
+                    alert('Terjadi kesalahan jaringan. Silakan coba lagi.');
+                    this.processing = false;
+                }
+            },
+
+            async confirm() {
+                try {
+                    await fetch('/booking/confirm/' + this.code, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': this.csrf,
+                            'Accept': 'application/json',
+                        },
+                    });
+                } catch (e) {}
+                window.location.href = '/booking/success/' + this.code;
+            },
+        };
+    }
+</script>
+@endpush

@@ -232,6 +232,48 @@ class CheckoutController extends Controller
         return view('booking.pending', ['booking' => $booking]);
     }
 
+    /**
+     * Ambil Snap token baru untuk melanjutkan pembayaran booking pending
+     * (dipanggil dari halaman pending).
+     */
+    public function payToken(string $code, MidtransService $midtrans): JsonResponse
+    {
+        Booking::expireStalePending();
+
+        $booking = Booking::where('booking_code', $code)->firstOrFail();
+
+        if ($booking->user_id !== Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        if ($booking->isPaid()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pesanan ini sudah lunas.',
+                'redirect' => route('booking.success', $booking->booking_code),
+            ], 422);
+        }
+
+        if ($booking->status !== Booking::STATUS_PENDING) {
+            return response()->json([
+                'success' => false,
+                'message' => $booking->isExpired()
+                    ? 'Pesanan sudah kedaluwarsa. Silakan pesan ulang dari awal.'
+                    : 'Status pesanan tidak valid.',
+            ], 422);
+        }
+
+        $snapToken = $midtrans->createSnapToken($booking);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'snap_token' => $snapToken,
+                'midtrans_configured' => $midtrans->isConfigured(),
+            ],
+        ]);
+    }
+
     public function myTickets(): View
     {
         Booking::expireStalePending();

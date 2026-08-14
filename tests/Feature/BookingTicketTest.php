@@ -257,6 +257,65 @@ class BookingTicketTest extends TestCase
             ->assertSee($snack->name);
     }
 
+    public function test_owner_can_get_snap_token_to_resume_payment(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+
+        $this->actingAs($user)
+            ->postJson(route('booking.pay', $booking->booking_code))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonStructure(['data' => ['snap_token', 'midtrans_configured']]);
+    }
+
+    public function test_other_user_cannot_get_snap_token_for_someone_elses_booking(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $booking = $this->makeBooking($owner, $this->makeShowtime());
+
+        $this->actingAs($other)
+            ->postJson(route('booking.pay', $booking->booking_code))
+            ->assertForbidden();
+    }
+
+    public function test_paid_booking_returns_redirect_when_resuming_payment(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->update(['status' => Booking::STATUS_PAID, 'paid_at' => now()]);
+
+        $this->actingAs($user)
+            ->postJson(route('booking.pay', $booking->booking_code))
+            ->assertStatus(422)
+            ->assertJsonPath('redirect', route('booking.success', $booking->booking_code));
+    }
+
+    public function test_expired_booking_cannot_resume_payment(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->created_at = now()->subMinutes(20); $booking->save();
+
+        $this->actingAs($user)
+            ->postJson(route('booking.pay', $booking->booking_code))
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_pending_page_shows_pay_button(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+
+        $this->actingAs($user)
+            ->get(route('booking.pending', $booking->booking_code))
+            ->assertOk()
+            ->assertSee('Bayar Sekarang', false)
+            ->assertSee('Lihat Pemesanan Saya', false);
+    }
+
     public function test_checkout_process_with_snacks_builds_booking_and_pickup_code(): void
     {
         $user = User::factory()->create();

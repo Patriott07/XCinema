@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/showtimes/{showtime}/checkout', [CheckoutController::class, 'show'])->name('checkout');
         Route::post('/showtimes/{showtime}/checkout', [CheckoutController::class, 'process'])->name('checkout.process');
         Route::post('/confirm/{code}', [CheckoutController::class, 'confirm'])->name('confirm');
+        Route::post('/pay/{code}', [CheckoutController::class, 'payToken'])->name('pay');
         Route::get('/ticket/{code}', [CheckoutController::class, 'ticket'])->name('ticket');
         Route::get('/success/{code}', [CheckoutController::class, 'success'])->name('success');
         Route::get('/pending/{code}', [CheckoutController::class, 'pending'])->name('pending');
