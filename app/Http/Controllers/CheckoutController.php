@@ -185,6 +185,16 @@ class CheckoutController extends Controller
         return view('booking.pending', ['booking' => $booking]);
     }
 
+    public function myTickets(): View
+    {
+        $bookings = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])
+            ->where('user_id', Auth::id())
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('tickets.index', ['bookings' => $bookings]);
+    }
+
     /**
      * Konfirmasi pembayaran (dipanggil dari frontend setelah Snap sukses,
      * atau dari mode demo). Aman dipanggil berulang (idempotent).

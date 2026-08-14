@@ -164,4 +164,22 @@ class BookingTicketTest extends TestCase
             ->get(route('booking.ticket', $booking->booking_code))
             ->assertForbidden();
     }
+
+    public function test_my_tickets_lists_users_bookings(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+
+        $this->actingAs($user)
+            ->get(route('my-tickets'))
+            ->assertOk()
+            ->assertSee($booking->booking_code)
+            ->assertSee('MENUNGGU');
+
+        $other = User::factory()->create();
+        $this->actingAs($other)
+            ->get(route('my-tickets'))
+            ->assertOk()
+            ->assertDontSee($booking->booking_code);
+    }
 }

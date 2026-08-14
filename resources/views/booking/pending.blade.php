@@ -55,8 +55,8 @@
         </div>
 
         <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a href="#" class="w-full sm:w-auto rounded-full bg-[#062F28] px-6 py-3 font-semibold text-white transition hover:bg-[#0a4239]">
-                Bayar Sekarang
+            <a href="{{ route('my-tickets') }}" class="w-full sm:w-auto rounded-full bg-[#062F28] px-6 py-3 font-semibold text-white transition hover:bg-[#0a4239]">
+                Lihat Pemesanan Saya
             </a>
         </div>
     </div>
