@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Menunggu Pembayaran — ' . $booking->code)
+@section('title', 'Menunggu Pembayaran — ' . $booking->booking_code)
 
 @section('content')
 <div class="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8 text-center">
@@ -14,18 +14,18 @@
 
         <div class="mt-8 rounded-2xl bg-gray-50 p-6 text-left">
             <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-3">
-                <span class="font-display font-semibold text-dark-green">{{ $booking->code }}</span>
+                <span class="font-display font-semibold text-dark-green">{{ $booking->booking_code }}</span>
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">MENUNGGU</span>
             </div>
 
             <dl class="space-y-3 text-sm mb-4">
                 <div class="flex justify-between">
                     <dt class="text-gray-600">Film</dt>
-                    <dd class="font-medium text-dark-green">{{ $booking->movie->title }}</dd>
+                    <dd class="font-medium text-dark-green">{{ $booking->showtime->movie->title }}</dd>
                 </div>
                 <div class="flex justify-between">
                     <dt class="text-gray-600">Studio</dt>
-                    <dd class="font-medium text-dark-green">{{ $booking->studio->name }}</dd>
+                    <dd class="font-medium text-dark-green">{{ $booking->showtime->studio->name }}</dd>
                 </div>
                 <div class="flex justify-between">
                     <dt class="text-gray-600">Tanggal & Waktu</dt>
@@ -41,14 +41,14 @@
                 </div>
                 <div class="flex justify-between border-t border-gray-200 pt-3 font-display font-bold text-dark-green">
                     <dt>Total</dt>
-                    <dd>Rp {{ number_format($booking->total_price, 0, ',', '.') }}</dd>
+                    <dd>Rp {{ number_format($booking->total_amount, 0, ',', '.') }}</dd>
                 </div>
             </dl>
 
             <div class="rounded-xl bg-yellow-50 border border-yellow-200 p-4">
                 <p class="text-sm text-yellow-800">
                     <x-icon name="alert-triangle" class="h-4 w-4 inline mr-1" />
-                    Pembayaran harus diselesaikan sebelum <strong>{{ $booking->expired_at->format('H:i') }} WIB</strong>.
+                    Pembayaran harus diselesaikan dalam waktu 15 menit sejak pesanan dibuat.
                     Jika melewati batas waktu, kursi akan dikembalikan dan pesanan dibatalkan otomatis.
                 </p>
             </div>

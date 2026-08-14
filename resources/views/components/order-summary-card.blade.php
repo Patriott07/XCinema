@@ -24,7 +24,7 @@
             </div>
         </div>
 
-        <div class="mt-4 border-t border-gray-100 pt-4" x-data="orderSummary()" x-init="init(@js($showtime->price))">
+        <div class="mt-4 border-t border-gray-100 pt-4" x-data="orderSummary()" x-init="init(@js($checkoutUrl))">
             <div class="mb-4">
                 <p class="text-sm text-gray-500">Kursi terpilih</p>
                 <p class="mt-1 font-display font-semibold text-dark-green" x-text="selectedText"></p>
@@ -55,7 +55,7 @@
             </button>
 
             <a
-                :href="selectedCount > 0 ? checkoutUrl : '#'"
+                :href="selectedCount > 0 ? proceedHref : '#'"
                 class="block w-full rounded-full bg-[#062F28] px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#0a4239] disabled:opacity-50 disabled:cursor-not-allowed"
                 :class="{ 'opacity-50 pointer-events-none': selectedCount === 0 }"
             >
@@ -66,62 +66,37 @@
 </div>
 
 <script>
+    // Kartu ringkasan membaca langsung dari SeatStore (Alpine.reactive).
+    // Tidak perlu sinkron manual: setiap perubahan kursi otomatis memicu
+    // update harga, jumlah, subtotal, dan tombol aksi.
     function orderSummary() {
         return {
-            price: 0,
-            selectedCount: 0,
-            selectedLabels: [],
-            selectedIds: [],
             checkoutUrl: '',
-            init(price, checkoutUrl) {
-                this.price = price;
+            init(checkoutUrl) {
                 this.checkoutUrl = checkoutUrl;
-                const stored = sessionStorage.getItem('selectedSeats');
-                if (stored) {
-                    const data = JSON.parse(stored);
-                    this.selectedIds = data.ids || [];
-                    this.selectedLabels = data.labels || [];
-                    this.selectedCount = this.selectedIds.length;
-                }
-                this.syncFromAlpine();
+                window.getSeatStore();
             },
-            syncFromAlpine() {
-                if (window.seatBooking && window.seatBooking.selected) {
-                    const alpineSel = window.seatBooking.selected;
-                    this.selectedIds = Object.keys(alpineSel).filter(id => alpineSel[id]);
-                    this.selectedLabels = this.selectedIds.map(id => {
-                        const seat = window.seatBooking?.rows?.flat()?.find(s => s.id == id);
-                        return seat?.label || '';
-                    }).filter(Boolean);
-                    this.selectedCount = this.selectedIds.length;
-                    this.persist();
-                }
-            },
-            get subtotal() {
-                return this.selectedCount * this.price;
-            },
+            get price() { return window.getSeatStore().price; },
+            get selectedCount() { return window.getSeatStore().selectedCount; },
+            get selectedLabels() { return window.getSeatStore().selectedLabels; },
+            get subtotal() { return window.getSeatStore().subtotal; },
             get selectedText() {
                 if (this.selectedCount === 0) return 'Belum ada kursi dipilih';
                 return this.selectedCount + ' kursi terpilih: ' + this.selectedLabels.join(', ');
             },
-            clearSelection() {
-                if (window.seatBooking) {
-                    window.seatBooking.clearAll();
-                }
-                this.selectedIds = [];
-                this.selectedLabels = [];
-                this.selectedCount = 0;
-                this.persist();
+            get proceedHref() {
+                if (this.selectedCount === 0 || !this.checkoutUrl) return '#';
+                const params = window.getSeatStore().selectedIds
+                    .map(id => 'seat_ids[]=' + encodeURIComponent(id))
+                    .join('&');
+                return this.checkoutUrl + '?' + params;
             },
-            persist() {
-                sessionStorage.setItem('selectedSeats', JSON.stringify({
-                    ids: this.selectedIds,
-                    labels: this.selectedLabels
-                }));
+            clearSelection() {
+                window.getSeatStore().clearAll();
             },
             formatRupiah(value) {
                 return 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
-            }
-        }
+            },
+        };
     }
 </script>

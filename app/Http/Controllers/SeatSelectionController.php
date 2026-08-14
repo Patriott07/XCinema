@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Showtime;
+use App\Services\SeatMapService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class SeatSelectionController extends Controller
 {
     private const LOCK_TTL = 600;
 
-    public function seats(int $showtimeId): View
+    public function seats(int $showtimeId, SeatMapService $seatMap): View
     {
         $showtime = Showtime::with(['movie', 'studio.seats'])->find($showtimeId);
 
@@ -22,15 +23,13 @@ class SeatSelectionController extends Controller
             throw new ModelNotFoundException('Jadwal tayang tidak ditemukan.');
         }
 
-        $seats = $this->seatMap($showtime);
-
         return view('booking.seats', [
             'showtime' => $showtime,
-            'seats' => $seats,
+            'seats' => $seatMap->forShowtime($showtime),
         ]);
     }
 
-    public function lockSeats(Request $request, int $showtimeId): JsonResponse
+    public function lockSeats(Request $request, int $showtimeId, SeatMapService $seatMap): JsonResponse
     {
         $request->validate([
             'seat_ids' => 'required|array|min:1|max:8',
@@ -46,8 +45,16 @@ class SeatSelectionController extends Controller
         $locked = [];
         $failed = [];
 
+        $occupiedSeatIds = $seatMap->occupiedSeatIds($showtimeId);
+
         foreach ($request->seat_ids as $seatId) {
             $key = "lock:showtime:{$showtimeId}:seat:{$seatId}";
+
+            if (in_array($seatId, $occupiedSeatIds, true)) {
+                $failed[] = ['seat_id' => $seatId, 'reason' => 'already_booked'];
+                continue;
+            }
+
             $lockOwner = Redis::get($key);
 
             if ($lockOwner) {
@@ -98,43 +105,5 @@ class SeatSelectionController extends Controller
         }
 
         return response()->json(['message' => 'Kursi dilepaskan']);
-    }
-
-    private function seatMap(Showtime $showtime): array
-    {
-        $soldSeatIds = Booking::where('showtime_id', $showtime->id)
-            ->where('status', Booking::STATUS_PAID)
-            ->with('bookingSeats')
-            ->get()
-            ->flatMap(fn (Booking $b) => $b->bookingSeats->pluck('seat_id'))
-            ->unique()
-            ->flip();
-
-        $lockedSeatIds = collect();
-        foreach ($showtime->studio->seats as $seat) {
-            $key = "lock:showtime:{$showtime->id}:seat:{$seat->id}";
-            if (Redis::exists($key)) {
-                $lockedSeatIds->push($seat->id);
-            }
-        }
-        $lockedSeatIds = $lockedSeatIds->flip();
-
-        $map = [];
-        foreach ($showtime->studio->seats as $seat) {
-            $status = match (true) {
-                $soldSeatIds->has($seat->id) => 'sold',
-                $lockedSeatIds->has($seat->id) => 'locked',
-                default => 'available',
-            };
-            $map[$seat->row_number][$seat->seat_number] = [
-                'id' => $seat->id,
-                'label' => $seat->label,
-                'status' => $status,
-            ];
-        }
-
-        ksort($map);
-
-        return $map;
     }
 }

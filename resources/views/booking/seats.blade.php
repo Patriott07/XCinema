@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Pilih Kursi — ' . $showtime->movie->title)
+@section('main_class', 'max-w-7xl')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -14,47 +15,49 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div class="lg:col-span-8">
             <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
-                <x-component:seat-legend />
-
-                <x-component:screen-indicator />
+                <x-seat-legend />
+                <br>
+                <x-screen-indicator />
 
                 <div
                     x-data="seatBooking(@js($seats), @js($showtime->price), @js(auth()->check()), @js(route('api.showtimes.lock', $showtime)), @js(route('api.showtimes.release', $showtime)))"
                     class="space-y-2"
-                    x-init="
-                        window.seatBooking = this;
-                        if (window.orderSummary) window.orderSummary.syncFromAlpine();
-                    "
                 >
                     <template x-for="(row, rowIndex) in rows" :key="rowIndex">
-                        <div class="flex items-center justify-center gap-1.5">
-                            <span class="w-7 text-center text-xs font-bold text-gray-500 select-none" x-text="String.fromCharCode(64 + Number(rowIndex) + 1)"></span>
+                        <div class="flex items-center justify-end gap-1.5">
+                            <span class="w-7 text-center text-xs font-bold text-gray-500 select-none" x-text="String.fromCharCode(64 + Number(row.key))"></span>
 
-                            <template x-for="seat in row" :key="seat.id">
-                                <template x-if="seat">
+                            <template x-for="(cell, cellIndex) in row.cells" :key="cellIndex">
+                                <div class="flex shrink-0 items-center justify-center">
+                                    <div
+                                        x-show="cell.aisle"
+                                        class="flex h-9 w-7 items-center justify-center"
+                                        :title="'Jalan masuk'"
+                                    >
+                                        <span class="h-6 w-0.5 rounded-full bg-[#D7D9CE]"></span>
+                                    </div>
                                     <button
+                                        x-show="!cell.aisle && cell.seat"
                                         type="button"
-                                        :disabled="seat.status === 'sold' || seat.status === 'locked'
-                                            || (seat.status === 'available' && !isLoggedIn)"
-                                        @click="toggle(seat)"
-                                        :title="seat.label + ' - ' + seatStatusText(seat.status)"
+                                        :disabled="!cell.seat || cell.seat.status === 'sold' || cell.seat.status === 'locked'
+                                            || (cell.seat.status === 'available' && !isLoggedIn)"
+                                        @click="toggle(cell.seat)"
+                                        :title="cell.seat ? cell.seat.label + ' - ' + seatStatusText(cell.seat.status) : ''"
                                         class="h-9 w-9 rounded-lg text-[10px] font-bold transition-all duration-200 select-none"
                                         :class="{
-                                            'bg-gray-200 border border-gray-300 text-dark-green hover:bg-[#9FE870] hover:border-[#9FE870] cursor-pointer': seat.status === 'available' && !selected[seat.id] && isLoggedIn,
-                                            'bg-[#9FE870] border-2 border-[#062F28] text-[#062F28] scale-110 shadow-lg cursor-pointer': selected[seat.id],
-                                            'bg-gray-400 text-gray-600 cursor-not-allowed': seat.status === 'locked',
-                                            'bg-orange-400 text-white cursor-not-allowed': seat.status === 'sold',
-                                            'bg-gray-100 text-gray-400 cursor-not-allowed': seat.status === 'available' && !isLoggedIn,
+                                            'bg-white border border-border-soft text-dark-green hover:bg-lime-accent/30 hover:border-lime-accent cursor-pointer': cell.seat && cell.seat.status === 'available' && !selected[cell.seat.id] && isLoggedIn,
+                                            'bg-lime-accent border-2 border-dark-green text-dark-green scale-110 shadow-lg cursor-pointer': cell.seat && selected[cell.seat.id],
+                                            'bg-[#E9E9E1] border border-dashed border-[#CFCFC5] text-gray-soft cursor-not-allowed': cell.seat && cell.seat.status === 'locked',
+                                            'bg-dark-green text-lime-accent/70 cursor-not-allowed': cell.seat && cell.seat.status === 'sold',
+                                            'bg-white/60 border border-border-soft text-gray-300 cursor-not-allowed': cell.seat && cell.seat.status === 'available' && !isLoggedIn,
                                         }"
-                                        x-text="seat.label"
+                                        x-text="cell.seat ? cell.seat.label : ''"
                                     ></button>
-                                </template>
-                                <template x-if="!seat">
-                                    <div class="h-9 w-9"></div>
-                                </template>
+                                    <div x-show="!cell.aisle && !cell.seat" class="h-9 w-9"></div>
+                                </div>
                             </template>
 
-                            <span class="w-7 text-center text-xs font-bold text-gray-500 select-none" x-text="String.fromCharCode(64 + Number(rowIndex) + 1)"></span>
+                            <span class="w-7 text-center text-xs font-bold text-gray-500 select-none" x-text="String.fromCharCode(64 + Number(row.key))"></span>
                         </div>
                     </template>
 
@@ -66,7 +69,7 @@
         </div>
 
         <div class="lg:col-span-4">
-            <x-component:order-summary-card :showtime="$showtime" :checkout-url="route('booking.checkout', $showtime)" />
+            <x-order-summary-card :showtime="$showtime" :checkout-url="route('booking.checkout', $showtime)" />
         </div>
     </div>
 </div>
@@ -74,29 +77,72 @@
 
 @push('scripts')
 <script>
-    function seatBooking(seats, price, isLoggedIn, lockUrl, releaseUrl) {
-        return {
-            rows: [],
-            price,
-            isLoggedIn,
-            lockUrl,
-            releaseUrl,
-            selected: {},
-            pendingLocks: new Set(),
-            lockTimeouts: {},
+    // PENTING: `Alpine.reactive` baru tersedia setelah bundle JS (Vite module)
+    // selesai dimuat — module script berjalan SETELAH inline script di parsing.
+    // Karena itu store dibuat secara LAZY di dalam init() komponen, bukan saat
+    // script ini dibaca (jika dibuat di sini, `Alpine` masih undefined dan throw).
+    window.SeatStore = null;
 
-            init() {
+    function createSeatStore() {
+        // Source of truth: semua state kursi & harga hidup di satu store reaktif.
+        // Grid pengguna dan kartu ringkasan membaca store ini secara reaktif,
+        // sehingga perubahan selalu tampil realtime di kedua sisi tanpa sinkron manual.
+        return Alpine.reactive({
+            rows: [],
+            selected: {},
+            selectedIds: [],
+            selectedLabels: [],
+            price: 0,
+            isLoggedIn: false,
+            lockUrl: '',
+            releaseUrl: '',
+            pendingLocks: new Set(),
+
+            get selectedCount() {
+                return this.selectedIds.length;
+            },
+
+            get subtotal() {
+                return this.selectedCount * this.price;
+            },
+
+            init(seats, price, isLoggedIn, lockUrl, releaseUrl) {
+                this.price = price;
+                this.isLoggedIn = isLoggedIn;
+                this.lockUrl = lockUrl;
+                this.releaseUrl = releaseUrl;
                 this.buildRows(seats);
                 this.restoreSelection();
+                this.syncDerived();
             },
 
             buildRows(seatMap) {
-                const sortedRows = Object.keys(seatMap).sort((a, b) => Number(a) - Number(b));
-                this.rows = sortedRows.map(rowKey => {
+                const rows = Object.keys(seatMap).map(Number).sort((a, b) => b - a);
+                const maxCol = rows.reduce((max, rowKey) => {
+                    const cols = Object.keys(seatMap[rowKey]).map(Number);
+                    return Math.max(max, ...cols);
+                }, 0);
+
+                // Kolom setelahnya akan diberi gap "jalan masuk" (aisle).
+                const aisles = this.aisleColumns(maxCol);
+
+                this.rows = rows.map(rowKey => {
                     const row = seatMap[rowKey];
-                    const sortedCols = Object.keys(row).sort((a, b) => Number(a) - Number(b));
-                    return sortedCols.map(colKey => row[colKey] || null);
+                    const cells = [];
+                    for (let c = 1; c <= maxCol; c++) {
+                        cells.push({ seat: row[c] || null });
+                        if (aisles.includes(c)) cells.push({ aisle: true });
+                    }
+                    return { key: rowKey, cells };
                 });
+            },
+
+            // Posisi kolom yang setelahnya diberi aisle (jalan antar blok kursi).
+            // Disesuaikan dengan jumlah kolom studio (15 → blok 4 | 7 | 4).
+            aisleColumns(total) {
+                if (total === 15) return [4, 11];
+                if (total === 8) return [3, 5];
+                return [Math.ceil(total / 3), Math.ceil((total * 2) / 3)];
             },
 
             restoreSelection() {
@@ -104,51 +150,44 @@
                 if (stored) {
                     try {
                         const data = JSON.parse(stored);
-                        if (data.ids) {
-                            data.ids.forEach(id => {
-                                this.selected[id] = true;
-                            });
-                        }
+                        const available = new Set(
+                            this.rows.flatMap(r => r.cells)
+                                .filter(c => c.seat && c.seat.status === 'available')
+                                .map(c => String(c.seat.id))
+                        );
+                        if (data.ids) data.ids.forEach(id => {
+                            if (available.has(String(id))) this.selected[id] = true;
+                        });
                     } catch (e) {}
                 }
             },
 
-            get selectedCount() {
-                return Object.keys(this.selected).filter(id => this.selected[id]).length;
-            },
-
-            get subtotal() {
-                return this.selectedCount * this.price;
-            },
-
             seatStatusText(status) {
-                const map = { available: 'Tersedia', locked: 'Dikunci', sold: 'Terjual' };
+                const map = { available: 'Tersedia', locked: 'Dibooking', sold: 'Terisi' };
                 return map[status] || status;
             },
 
             async toggle(seat) {
-                if (seat.status !== 'available' || !this.isLoggedIn) return;
+                if (!this.isLoggedIn) {
+                    window.location.href = '/login';
+                    return;
+                }
+                if (seat.status !== 'available') return;
 
                 const seatId = seat.id;
-                const currentlySelected = this.selected[seatId];
-
-                if (currentlySelected) {
+                if (this.selected[seatId]) {
                     await this.releaseSeat(seatId);
                     this.selected = { ...this.selected, [seatId]: false };
                 } else {
-                    const success = await this.lockSeat(seatId);
-                    if (success) {
-                        this.selected = { ...this.selected, [seatId]: true };
-                    }
+                    const ok = await this.lockSeat(seatId);
+                    if (ok) this.selected = { ...this.selected, [seatId]: true };
                 }
-                this.persistSelection();
-                if (window.orderSummary) window.orderSummary.syncFromAlpine();
+                this.syncDerived();
             },
 
             async lockSeat(seatId) {
                 if (this.pendingLocks.has(seatId)) return false;
                 this.pendingLocks.add(seatId);
-
                 try {
                     const res = await fetch(this.lockUrl, {
                         method: 'POST',
@@ -159,7 +198,6 @@
                         },
                         body: JSON.stringify({ seat_ids: [seatId] }),
                     });
-
                     const data = await res.json();
                     if (!res.ok) {
                         alert(data.message || 'Gagal mengunci kursi');
@@ -189,9 +227,8 @@
             },
 
             async clearAll() {
-                const ids = Object.keys(this.selected).filter(id => this.selected[id]);
+                const ids = this.selectedIds;
                 if (ids.length === 0) return;
-
                 try {
                     await fetch(this.releaseUrl, {
                         method: 'POST',
@@ -203,25 +240,40 @@
                         body: JSON.stringify({ seat_ids: ids }),
                     });
                 } catch (e) {}
-
-                ids.forEach(id => {
-                    this.selected[id] = false;
-                });
-                this.selected = { ...this.selected };
+                const cleared = {};
+                Object.keys(this.selected).forEach(id => { cleared[id] = false; });
+                this.selected = cleared;
+                this.syncDerived();
             },
 
-            persistSelection() {
+            syncDerived() {
                 const ids = Object.keys(this.selected).filter(id => this.selected[id]);
-                const labels = ids.map(id => {
-                    const seat = this.rows.flat().find(s => s && s.id == id);
-                    return seat?.label || '';
+                this.selectedIds = ids;
+                this.selectedLabels = ids.map(id => {
+                    const cell = this.rows.flatMap(r => r.cells).find(c => c && c.seat && c.seat.id == id);
+                    return cell?.seat?.label || '';
                 }).filter(Boolean);
-                sessionStorage.setItem('selectedSeats', JSON.stringify({ ids, labels }));
+                sessionStorage.setItem('selectedSeats', JSON.stringify({ ids, labels: this.selectedLabels }));
             },
+        });
+    }
 
-            formatRupiah(value) {
-                return new Intl.NumberFormat('id-ID').format(value);
+    // Buat store sekali saja (aman dipanggil dari komponen manapun).
+    window.getSeatStore = function () {
+        if (!window.SeatStore) window.SeatStore = createSeatStore();
+        return window.SeatStore;
+    };
+
+    function seatBooking(seats, price, isLoggedIn, lockUrl, releaseUrl) {
+        return {
+            init() {
+                window.getSeatStore().init(seats, price, isLoggedIn, lockUrl, releaseUrl);
             },
+            get rows() { return window.getSeatStore().rows; },
+            get selected() { return window.getSeatStore().selected; },
+            get isLoggedIn() { return window.getSeatStore().isLoggedIn; },
+            toggle(seat) { return window.getSeatStore().toggle(seat); },
+            seatStatusText(status) { return window.getSeatStore().seatStatusText(status); },
         };
     }
 </script>

@@ -59,4 +59,10 @@ class Booking extends Model
     {
         return $this->status === self::STATUS_PAID;
     }
+
+    public static function activeForShowtime(int $showtimeId): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::where('showtime_id', $showtimeId)
+            ->whereNotIn('status', [self::STATUS_EXPIRED, self::STATUS_CANCELLED]);
+    }
 }

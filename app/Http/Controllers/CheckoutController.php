@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\BookingTicketMail;
 use App\Models\Booking;
 use App\Models\BookingSeat;
 use App\Models\Seat;
 use App\Models\Showtime;
 use App\Services\MidtransService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckoutController extends Controller
 {
@@ -29,7 +34,7 @@ class CheckoutController extends Controller
         }
 
         $stored = session('selected_seats', []);
-        $seatIds = $stored['ids'] ?? [];
+        $seatIds = $request->input('seat_ids') ?? $stored['ids'] ?? [];
 
         if (empty($seatIds)) {
             return redirect()->route('booking.seats', $showtimeId)
@@ -47,9 +52,9 @@ class CheckoutController extends Controller
             }
         }
 
-        if (!empty($invalidLocks)) {
+        if (! empty($invalidLocks)) {
             return redirect()->route('booking.seats', $showtimeId)
-                ->with('error', 'Kunci kursi tidak valid atau sudah kadaluarsa: ' . implode(', ', $invalidLocks));
+                ->with('error', 'Kunci kursi tidak valid atau sudah kadaluarsa: '.implode(', ', $invalidLocks));
         }
 
         $subtotal = $seats->count() * $showtime->price;
@@ -65,7 +70,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function process(Request $request, int $showtimeId, MidtransService $midtrans): RedirectResponse
+    public function process(Request $request, int $showtimeId, MidtransService $midtrans): JsonResponse
     {
         $request->validate([
             'seat_ids' => 'required|array|min:1|max:8',
@@ -78,24 +83,40 @@ class CheckoutController extends Controller
         $showtime = Showtime::with(['movie', 'studio'])->find($showtimeId);
 
         if (! $showtime) {
-            return back()->with('error', 'Jadwal tidak ditemukan.');
+            return response()->json(['success' => false, 'message' => 'Jadwal tidak ditemukan.'], 404);
         }
 
         $seats = Seat::whereIn('id', $request->seat_ids)->get();
 
         if ($seats->count() !== count($request->seat_ids)) {
-            return back()->with('error', 'Beberapa kursi tidak valid.');
+            return response()->json(['success' => false, 'message' => 'Beberapa kursi tidak valid.'], 422);
         }
+
+        $occupiedSeatIds = Booking::activeForShowtime($showtimeId)
+            ->with('bookingSeats')
+            ->get()
+            ->flatMap(fn (Booking $b) => $b->bookingSeats->pluck('seat_id'));
 
         foreach ($seats as $seat) {
             $key = "lock:showtime:{$showtimeId}:seat:{$seat->id}";
             $owner = Redis::get($key);
+
+            if ($occupiedSeatIds->contains($seat->id)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kursi '.$seat->label.' sudah dibooking atau terjual.',
+                ], 422);
+            }
+
             if ($owner !== (string) Auth::id()) {
-                return back()->with('error', 'Kunci kursi ' . $seat->label . ' tidak valid atau sudah dilepaskan.');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kunci kursi '.$seat->label.' tidak valid atau sudah kadaluarsa.',
+                ], 422);
             }
         }
 
-        $bookingCode = 'EC-' . Str::upper(Str::random(8));
+        $bookingCode = 'EC-'.Str::upper(Str::random(8));
         $subtotal = $seats->count() * $showtime->price;
         $discount = Auth::user()->role === 'customer' ? round($subtotal * 0.1) : 0;
         $total = $subtotal - $discount;
@@ -104,23 +125,23 @@ class CheckoutController extends Controller
             DB::beginTransaction();
 
             $booking = Booking::create([
-                'code' => $bookingCode,
+                'booking_code' => $bookingCode,
                 'user_id' => Auth::id(),
                 'showtime_id' => $showtimeId,
                 'status' => Booking::STATUS_PENDING,
-                'total_price' => $total,
+                'total_amount' => $total,
                 'discount_amount' => $discount,
                 'customer_name' => $request->name,
                 'customer_email' => $request->email,
                 'customer_phone' => $request->phone,
-                'expired_at' => now()->addMinutes(15),
             ]);
 
             foreach ($seats as $seat) {
                 BookingSeat::create([
                     'booking_id' => $booking->id,
                     'seat_id' => $seat->id,
-                    'price' => $showtime->price,
+                    'seat_label' => $seat->label,
+                    'price_at_purchase' => $showtime->price,
                 ]);
 
                 $key = "lock:showtime:{$showtimeId}:seat:{$seat->id}";
@@ -129,34 +150,152 @@ class CheckoutController extends Controller
 
             DB::commit();
 
-            $snapToken = $midtrans->createSnapToken($booking->load('movie', 'studio', 'user', 'bookingSeats.seat'));
+            $booking->load(['showtime.movie', 'showtime.studio', 'user', 'bookingSeats.seat']);
+            $snapToken = $midtrans->createSnapToken($booking);
 
-            return view('booking.checkout', [
-                'showtime' => $showtime,
-                'seats' => $seats,
-                'subtotal' => $subtotal,
-                'discount' => $discount,
-                'total' => $total,
-                'booking' => $booking,
-                'snapToken' => $snapToken,
-                'clientKey' => $midtrans->getClientKey(),
-                'midtransConfigured' => $midtrans->isConfigured(),
-            ]);
+            return response()->json([
+                'success' => true,
+                'message' => 'Pesanan berhasil dibuat, silakan lakukan pembayaran',
+                'data' => [
+                    'booking_code' => $booking->booking_code,
+                    'snap_token' => $snapToken,
+                    'total_amount' => $total,
+                    'midtrans_configured' => $midtrans->isConfigured(),
+                ],
+            ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal memproses pemesanan: ' . $e->getMessage());
+            Log::error('Checkout gagal: '.$e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Gagal memproses pemesanan.'], 500);
         }
     }
 
     public function success(string $code): View
     {
-        $booking = Booking::with(['movie', 'studio', 'bookingSeats.seat'])->where('code', $code)->firstOrFail();
+        $booking = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])->where('booking_code', $code)->firstOrFail();
+
         return view('booking.success', ['booking' => $booking]);
     }
 
     public function pending(string $code): View
     {
-        $booking = Booking::with(['movie', 'studio', 'bookingSeats.seat'])->where('code', $code)->firstOrFail();
+        $booking = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])->where('booking_code', $code)->firstOrFail();
+
         return view('booking.pending', ['booking' => $booking]);
+    }
+
+    /**
+     * Konfirmasi pembayaran (dipanggil dari frontend setelah Snap sukses,
+     * atau dari mode demo). Aman dipanggil berulang (idempotent).
+     */
+    public function confirm(string $code): JsonResponse
+    {
+        $booking = Booking::where('booking_code', $code)->firstOrFail();
+
+        if ($booking->user_id !== Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        if ($booking->isPaid()) {
+            return response()->json(['success' => true, 'message' => 'Pembayaran sudah dikonfirmasi.']);
+        }
+
+        if ($booking->status !== Booking::STATUS_PENDING) {
+            return response()->json(['success' => false, 'message' => 'Status pesanan tidak valid.'], 422);
+        }
+
+        $this->markAsPaid($booking);
+
+        return response()->json(['success' => true, 'message' => 'Pembayaran berhasil dikonfirmasi.']);
+    }
+
+    /**
+     * Notifikasi HTTP dari Midtrans (webhook). Verifikasi signature otomatis
+     * dilakukan oleh Midtrans\\Notification.
+     */
+    public function notification(Request $request): JsonResponse
+    {
+        try {
+            $notif = new \Midtrans\Notification();
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans notification signature invalid: '.$e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Invalid signature'], 403);
+        }
+
+        $booking = Booking::where('booking_code', $notif->order_id)->first();
+
+        if (! $booking) {
+            return response()->json(['success' => false, 'message' => 'Booking not found'], 404);
+        }
+
+        $status = $notif->transaction_status;
+
+        if (in_array($status, ['settlement', 'capture'], true)) {
+            $this->markAsPaid($booking);
+        } elseif ($status === 'expire') {
+            $booking->update(['status' => Booking::STATUS_EXPIRED]);
+        } elseif (in_array($status, ['cancel', 'deny', 'failure'], true)) {
+            $booking->update(['status' => Booking::STATUS_CANCELLED]);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Unduh tiket PDF (hanya setelah pembayaran lunas).
+     */
+    public function ticket(string $code): Response
+    {
+        $booking = Booking::with(['showtime.movie', 'showtime.studio', 'bookingSeats.seat'])
+            ->where('booking_code', $code)
+            ->firstOrFail();
+
+        abort_unless($booking->isPaid(), 403, 'Tiket hanya tersedia setelah pembayaran lunas.');
+
+        $isOwner = $booking->user_id === Auth::id();
+        $isAdmin = Auth::user()?->isAdmin() ?? false;
+
+        abort_unless($isOwner || $isAdmin, 403);
+
+        $pdf = $this->generateTicketPdf($booking);
+
+        return $pdf->download('tiket-'.$booking->booking_code.'.pdf');
+    }
+
+    private function markAsPaid(Booking $booking): void
+    {
+        if ($booking->isPaid()) {
+            return;
+        }
+
+        $booking->update([
+            'status' => Booking::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+
+        $this->sendTicketEmail($booking);
+    }
+
+    private function sendTicketEmail(Booking $booking): void
+    {
+        try {
+            $booking->loadMissing(['showtime.movie', 'showtime.studio', 'bookingSeats.seat']);
+            Mail::to($booking->customer_email ?: $booking->user->email)
+                ->send(new BookingTicketMail($booking));
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim email tiket '.$booking->booking_code.': '.$e->getMessage());
+        }
+    }
+
+    private function generateTicketPdf(Booking $booking)
+    {
+        $booking->loadMissing(['showtime.movie', 'showtime.studio', 'bookingSeats.seat']);
+
+        $pdf = Pdf::loadView('booking.ticket', ['booking' => $booking]);
+        $pdf->setPaper('a5', 'landscape');
+
+        return $pdf;
     }
 }

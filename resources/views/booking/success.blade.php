@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Pembayaran Berhasil — ' . $booking->code)
+@section('title', 'Pembayaran Berhasil — ' . $booking->booking_code)
 
 @section('content')
 <div class="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8 text-center">
@@ -14,18 +14,22 @@
 
         <div class="mt-8 rounded-2xl bg-gray-50 p-6 text-left">
             <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-3">
-                <span class="font-display font-semibold text-dark-green">{{ $booking->code }}</span>
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#9FE870]/20 text-[#062F28]">LUNAS</span>
+                <span class="font-display font-semibold text-dark-green">{{ $booking->booking_code }}</span>
+                @if ($booking->isPaid())
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#9FE870]/20 text-[#062F28]">LUNAS</span>
+                @else
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">MENUNGGU</span>
+                @endif
             </div>
 
             <dl class="space-y-3 text-sm">
                 <div class="flex justify-between">
                     <dt class="text-gray-600">Film</dt>
-                    <dd class="font-medium text-dark-green">{{ $booking->movie->title }}</dd>
+                    <dd class="font-medium text-dark-green">{{ $booking->showtime->movie->title }}</dd>
                 </div>
                 <div class="flex justify-between">
                     <dt class="text-gray-600">Studio</dt>
-                    <dd class="font-medium text-dark-green">{{ $booking->studio->name }}</dd>
+                    <dd class="font-medium text-dark-green">{{ $booking->showtime->studio->name }}</dd>
                 </div>
                 <div class="flex justify-between">
                     <dt class="text-gray-600">Tanggal & Waktu</dt>
@@ -41,24 +45,38 @@
                 </div>
                 <div class="flex justify-between border-t border-gray-200 pt-3 font-display font-bold text-dark-green">
                     <dt>Total Dibayar</dt>
-                    <dd>Rp {{ number_format($booking->total_price, 0, ',', '.') }}</dd>
+                    <dd>Rp {{ number_format($booking->total_amount, 0, ',', '.') }}</dd>
                 </div>
             </dl>
         </div>
 
         <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a href="{{ route('movies.index') }}" class="w-full sm:w-auto rounded-full bg-[#062F28] px-6 py-3 font-semibold text-white transition hover:bg-[#0a4239]">
+            <a href="{{ route('home') }}" class="w-full sm:w-auto rounded-full bg-[#062F28] px-6 py-3 font-semibold text-white transition hover:bg-[#0a4239]">
                 Kembali ke Beranda
             </a>
-            <a href="#" class="w-full sm:w-auto rounded-full border border-gray-300 px-6 py-3 font-semibold text-gray-600 transition hover:bg-gray-50">
-                Unduh Tiket (PDF)
-            </a>
+            @if ($booking->isPaid())
+                <a href="{{ route('booking.ticket', $booking->booking_code) }}"
+                   class="w-full sm:w-auto rounded-full border border-gray-300 px-6 py-3 font-semibold text-gray-600 transition hover:bg-gray-50">
+                    Unduh Tiket (PDF)
+                </a>
+                <button type="button" onclick="window.print()"
+                   class="w-full sm:w-auto rounded-full border border-[#062F28] px-6 py-3 font-semibold text-[#062F28] transition hover:bg-[#062F28] hover:text-white">
+                    Cetak Tiket
+                </button>
+            @endif
         </div>
 
         <p class="mt-6 text-xs text-gray-500">
             Tiket juga telah dikirim ke email <strong>{{ $booking->customer_email }}</strong>.
-            Tunjukkan kode booking <strong>{{ $booking->code }}</strong> di loket bioskop.
+            Tunjukkan kode booking <strong>{{ $booking->booking_code }}</strong> di loket bioskop.
         </p>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    sessionStorage.removeItem('selectedSeats');
+    sessionStorage.removeItem('selectedSeatLabels');
+</script>
+@endpush

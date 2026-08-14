@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Booking;
 use Illuminate\Support\Facades\Log;
+use Midtrans\Config;
 use Midtrans\Snap;
 
 class MidtransService
@@ -15,10 +16,10 @@ class MidtransService
 
     private function initConfig(): void
     {
-        \Midtrans\Config::$serverKey = config('midtrans.server_key');
-        \Midtrans\Config::$isProduction = config('midtrans.is_production');
-        \Midtrans\Config::$isSanitized = config('midtrans.is_sanitized');
-        \Midtrans\Config::$is3ds = config('midtrans.is_3ds');
+        Config::$serverKey = config('midtrans.server_key');
+        Config::$isProduction = config('midtrans.is_production');
+        Config::$isSanitized = config('midtrans.is_sanitized');
+        Config::$is3ds = config('midtrans.is_3ds');
     }
 
     /**
@@ -27,7 +28,7 @@ class MidtransService
      */
     public function createSnapToken(Booking $booking): string
     {
-        $booking->loadMissing(['movie', 'studio', 'user', 'bookingSeats.seat']);
+        $booking->loadMissing(['showtime.movie', 'showtime.studio', 'user', 'bookingSeats.seat']);
 
         if (empty(config('midtrans.server_key')) || empty(config('midtrans.client_key'))) {
             return $this->mockSnapToken($booking);
@@ -35,20 +36,20 @@ class MidtransService
 
         $params = [
             'transaction_details' => [
-                'order_id' => $booking->code,
-                'gross_amount' => (int) $booking->total_price,
+                'order_id' => $booking->booking_code,
+                'gross_amount' => (int) $booking->total_amount,
             ],
             'customer_details' => [
                 'first_name' => $booking->user->name,
                 'email' => $booking->user->email,
                 'phone' => $booking->user->phone,
             ],
-            'item_details' => $booking->bookingSeats->map(function ($bs) {
+            'item_details' => $booking->bookingSeats->map(function ($bs) use ($booking) {
                 return [
                     'id' => $bs->seat->id,
-                    'price' => (int) $bs->price,
+                    'price' => (int) $bs->price_at_purchase,
                     'quantity' => 1,
-                    'name' => "{$booking->movie->title} - {$bs->seat->label}",
+                    'name' => "{$booking->showtime->movie->title} - {$bs->seat->label}",
                 ];
             })->toArray(),
             'custom_expiry' => [
@@ -62,6 +63,7 @@ class MidtransService
             return Snap::getSnapToken($params);
         } catch (\Exception $e) {
             Log::error('Midtrans Snap token error: '.$e->getMessage());
+
             return $this->mockSnapToken($booking);
         }
     }
@@ -71,7 +73,7 @@ class MidtransService
      */
     private function mockSnapToken(Booking $booking): string
     {
-        return 'mock-snap-token-'.$booking->code.'-'.now()->timestamp;
+        return 'mock-snap-token-'.$booking->booking_code.'-'.now()->timestamp;
     }
 
     /**
@@ -87,6 +89,6 @@ class MidtransService
      */
     public function isConfigured(): bool
     {
-        return !empty(config('midtrans.server_key')) && !empty(config('midtrans.client_key'));
+        return ! empty(config('midtrans.server_key')) && ! empty(config('midtrans.client_key'));
     }
 }

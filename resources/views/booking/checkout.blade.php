@@ -3,9 +3,8 @@
 @section('title', 'Pembayaran — ' . ($showtime->movie->title ?? ''))
 
 @php
-    $hasSnapToken = isset($snapToken) && $snapToken;
-    $midtransReady = $hasSnapToken && isset($clientKey) && $clientKey && isset($midtransConfigured) && $midtransConfigured;
-    $isMockMode = $hasSnapToken && (!isset($midtransConfigured) || !$midtransConfigured);
+    $clientKey = config('midtrans.client_key');
+    $midtransConfigured = !empty(config('midtrans.server_key')) && !empty($clientKey);
 @endphp
 
 @section('content')
@@ -80,9 +79,11 @@
             <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
                 <h2 class="font-display font-semibold text-dark-green">Data Pemesan</h2>
 
-                <form method="POST" action="{{ route('checkout.process', $showtime->id) }}" id="checkoutForm" @submit.prevent="handleSubmit">
+                <form method="POST" action="{{ route('booking.checkout.process', $showtime->id) }}" id="checkoutForm" x-data="checkoutHandler()" @submit.prevent="handleSubmit">
                     @csrf
-                    <input type="hidden" name="seat_ids[]" :value="seatId" v-for="seatId in seatIds" :key="seatId">
+                    <template x-for="seatId in seatIds" :key="seatId">
+                        <input type="hidden" name="seat_ids[]" :value="seatId">
+                    </template>
 
                     <div class="mt-4 space-y-4">
                         <div>
@@ -108,29 +109,22 @@
                     </div>
 
                     <div class="mt-6">
-                        @if ($hasSnapToken)
-                            <button type="submit"
-                                id="payBtn"
-                                :disabled="processing"
-                                class="w-full rounded-full bg-[#062F28] px-6 py-3.5 text-base font-semibold text-white transition hover:bg-[#0a4239] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                            >
-                                <span x-show="!processing">Bayar Sekarang</span>
-                                <span x-show="processing" class="flex items-center gap-2">
-                                    <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-                                    Memproses...
-                                </span>
-                            </button>
+                        <button type="submit"
+                            id="payBtn"
+                            :disabled="processing"
+                            class="w-full rounded-full bg-[#062F28] px-6 py-3.5 text-base font-semibold text-white transition hover:bg-[#0a4239] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        >
+                            <span x-show="!processing">Bayar Sekarang</span>
+                            <span x-show="processing" class="flex items-center gap-2">
+                                <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                Memproses...
+                            </span>
+                        </button>
 
-                            @if ($isMockMode)
-                                <p class="mt-3 text-center text-xs text-gray-500 bg-yellow-50 rounded-xl px-3 py-2">
-                                    <x-icon name="alert-circle" class="h-4 w-4 inline text-yellow-600" />
-                                    Mode demo: Midtrans belum dikonfigurasi. Klik "Bayar Sekarang" untuk simulasi pembayaran.
-                                </p>
-                            @endif
-                        @else
-                            <button type="button" disabled class="w-full rounded-full bg-gray-300 px-6 py-3.5 text-base font-medium text-gray-500 cursor-not-allowed">
-                                Menunggu data pembayaran...
-                            </button>
+                        @if (!$midtransConfigured)
+                            <p class="mt-3 text-center text-xs text-gray-500 bg-yellow-50 rounded-xl px-3 py-2">
+                                Mode demo: Midtrans belum dikonfigurasi. Pemesanan akan disimulasikan sebagai pembayaran berhasil.
+                            </p>
                         @endif
                     </div>
 
@@ -147,7 +141,6 @@
 @endsection
 
 @push('scripts')
-@if ($hasSnapToken)
 <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ $clientKey }}"></script>
 <script>
     function checkoutHandler() {
@@ -157,52 +150,85 @@
             userEmail: '{{ Auth::user()->email }}',
             userPhone: '{{ Auth::user()->phone }}',
             processing: false,
-            snapToken: '{{ $snapToken }}',
-            isMockMode: @json($isMockMode),
-            bookingCode: '{{ $booking->code ?? "" }}',
+            action: '{{ route('booking.checkout.process', $showtime->id) }}',
+            csrf: document.querySelector('meta[name="csrf-token"]')?.content || '',
 
             async handleSubmit() {
                 if (this.processing) return;
                 this.processing = true;
 
-                if (this.isMockMode) {
-                    await this.mockPayment();
-                } else {
-                    this.openMidtransSnap();
-                }
-            },
+                const form = document.getElementById('checkoutForm');
 
-            async mockPayment() {
-                await new Promise(resolve => setTimeout(resolve, 1500));
-                window.location.href = '/booking/success/' + this.bookingCode;
-            },
+                try {
+                    const res = await fetch(this.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': this.csrf,
+                            'Accept': 'application/json',
+                        },
+                        body: new FormData(form),
+                    });
 
-            openMidtransSnap() {
-                if (typeof window.snap === 'undefined') {
-                    alert('Midtrans Snap gagal dimuat. Silakan refresh halaman.');
-                    this.processing = false;
-                    return;
-                }
+                    const data = await res.json();
 
-                window.snap.pay(this.snapToken, {
-                    onSuccess: (result) => {
-                        window.location.href = '/booking/success/' + this.bookingCode;
-                    },
-                    onPending: (result) => {
-                        window.location.href = '/booking/pending/' + this.bookingCode;
-                    },
-                    onError: (result) => {
-                        alert('Pembayaran gagal: ' + (result?.status_message || 'Silakan coba lagi.'));
+                    if (!res.ok || !data.success) {
+                        alert(data.message || 'Gagal memproses pemesanan. Silakan coba lagi.');
                         this.processing = false;
-                    },
-                    onClose: () => {
-                        alert('Modal pembayaran ditutup. Silakan selesaikan pembayaran sebelum batas waktu berakhir.');
-                        this.processing = false;
+                        return;
                     }
-                });
-            }
-        }
+
+                    const bookingCode = data.data.booking_code;
+                    const snapToken = data.data.snap_token;
+
+                    if (!data.data.midtrans_configured || String(snapToken).startsWith('mock-')) {
+                        alert('Pesanan berhasil dibuat. Anda akan dialihkan ke halaman sukses (mode demo).');
+                        await this.confirmBooking(bookingCode);
+                        return;
+                    }
+
+                    if (typeof window.snap === 'undefined') {
+                        alert('Midtrans Snap gagal dimuat. Silakan refresh halaman.');
+                        this.processing = false;
+                        return;
+                    }
+
+                    window.snap.pay(snapToken, {
+                        onSuccess: () => {
+                            this.confirmBooking(bookingCode);
+                        },
+                        onPending: () => {
+                            window.location.href = '/booking/pending/' + bookingCode;
+                        },
+                        onError: (result) => {
+                            alert('Pembayaran gagal: ' + (result?.status_message || 'Silakan coba lagi.'));
+                            this.processing = false;
+                        },
+                        onClose: () => {
+                            alert('Modal pembayaran ditutup. Silakan selesaikan pembayaran sebelum batas waktu berakhir.');
+                            this.processing = false;
+                        },
+                    });
+                } catch (e) {
+                    alert('Terjadi kesalahan jaringan. Silakan coba lagi.');
+                    this.processing = false;
+                }
+            },
+
+            async confirmBooking(code) {
+                try {
+                    await fetch('/booking/confirm/' + code, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': this.csrf,
+                            'Accept': 'application/json',
+                        },
+                    });
+                } catch (e) {}
+                sessionStorage.removeItem('selectedSeats');
+                sessionStorage.removeItem('selectedSeatLabels');
+                window.location.href = '/booking/success/' + code;
+            },
+        };
     }
 </script>
-@endif
 @endpush

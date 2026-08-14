@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\BookingTicketMail;
+use App\Models\Booking;
+use App\Models\BookingSeat;
+use App\Models\Movie;
+use App\Models\Seat;
+use App\Models\Showtime;
+use App\Models\Studio;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Redis;
+use Tests\TestCase;
+
+class BookingTicketTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Studio $studio;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->studio = Studio::create(['name' => 'Studio 1', 'capacity' => 6, 'total_rows' => 1, 'total_columns' => 6]);
+        foreach (range(1, 6) as $col) {
+            Seat::create(['studio_id' => $this->studio->id, 'row_number' => 1, 'seat_number' => $col, 'label' => "A{$col}"]);
+        }
+    }
+
+    private function makeShowtime(): Showtime
+    {
+        $movie = Movie::create([
+            'title' => 'Silent Horizon',
+            'slug' => 'silent-horizon',
+            'synopsis' => 'Sinopsis film',
+            'duration_minutes' => 120,
+            'rating' => '13+',
+            'status' => 'now_showing',
+            'release_date' => now()->subDay(),
+        ]);
+
+        return Showtime::create([
+            'movie_id' => $movie->id,
+            'studio_id' => $this->studio->id,
+            'show_date' => now()->addDay()->toDateString(),
+            'start_time' => '19:00',
+            'end_time' => '21:00',
+            'price' => 40000,
+        ]);
+    }
+
+    private function makeBooking(User $user, Showtime $showtime): Booking
+    {
+        $seat = Seat::first();
+        $booking = Booking::create([
+            'booking_code' => 'EC-TEST1234',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'status' => Booking::STATUS_PENDING,
+            'total_amount' => 40000,
+            'discount_amount' => 0,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'customer_phone' => $user->phone,
+        ]);
+
+        BookingSeat::create([
+            'booking_id' => $booking->id,
+            'seat_id' => $seat->id,
+            'seat_label' => $seat->label,
+            'price_at_purchase' => $showtime->price,
+        ]);
+
+        return $booking;
+    }
+
+    public function test_owner_can_confirm_pending_booking_and_email_is_sent(): void
+    {
+        Mail::fake();
+
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $booking = $this->makeBooking($user, $showtime);
+
+        $this->actingAs($user)
+            ->postJson(route('booking.confirm', $booking->booking_code))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $booking->id,
+            'status' => Booking::STATUS_PAID,
+        ]);
+
+        Mail::assertSent(BookingTicketMail::class, function (BookingTicketMail $mail) use ($booking) {
+            return $mail->hasTo($booking->customer_email);
+        });
+    }
+
+    public function test_other_user_cannot_confirm_someone_elses_booking(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $booking = $this->makeBooking($owner, $this->makeShowtime());
+
+        $this->actingAs($other)
+            ->postJson(route('booking.confirm', $booking->booking_code))
+            ->assertForbidden();
+    }
+
+    public function test_paid_seats_are_shown_as_sold_on_seat_selection_page(): void
+    {
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $booking = $this->makeBooking($user, $showtime);
+        $booking->update(['status' => Booking::STATUS_PAID, 'paid_at' => now()]);
+
+        Redis::del("lock:showtime:{$showtime->id}:seat:" . Seat::first()->id);
+
+        $this->actingAs($user)
+            ->get(route('booking.seats', $showtime->id))
+            ->assertOk()
+            ->assertSee('\\u0022status\\u0022:\\u0022sold\\u0022', false);
+    }
+
+    public function test_seat_with_pending_booking_is_not_lockable_by_another_user(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $this->makeBooking($owner, $showtime);
+
+        $seat = Seat::first();
+        Redis::del("lock:showtime:{$showtime->id}:seat:{$seat->id}");
+
+        $this->actingAs($other)
+            ->postJson(route('api.showtimes.lock', $showtime), ['seat_ids' => [$seat->id]])
+            ->assertStatus(409)
+            ->assertJsonFragment(['reason' => 'already_booked']);
+    }
+
+    public function test_paid_booking_ticket_pdf_can_be_downloaded(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+        $booking->update(['status' => Booking::STATUS_PAID, 'paid_at' => now()]);
+
+        $this->actingAs($user)
+            ->get(route('booking.ticket', $booking->booking_code))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_pending_booking_cannot_download_ticket(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->makeBooking($user, $this->makeShowtime());
+
+        $this->actingAs($user)
+            ->get(route('booking.ticket', $booking->booking_code))
+            ->assertForbidden();
+    }
+}

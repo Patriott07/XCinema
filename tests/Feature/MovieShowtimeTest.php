@@ -136,7 +136,7 @@ class MovieShowtimeTest extends TestCase
 
         $this->get(route('showtimes.seats', $showtime))
             ->assertOk()
-            ->assertSee('Terjual');
+            ->assertSee('Terisi');
     }
 
     public function test_locked_seat_is_marked_locked(): void
@@ -148,7 +148,7 @@ class MovieShowtimeTest extends TestCase
 
         $this->get(route('showtimes.seats', $showtime))
             ->assertOk()
-            ->assertSee('Diproses');
+            ->assertSee('Dibooking');
 
         Redis::del("lock:showtime:{$showtime->id}:seat:{$seat->id}");
     }
