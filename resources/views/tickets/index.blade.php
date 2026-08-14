@@ -54,6 +54,16 @@
                             <p class="mt-1 text-sm text-dark-green">
                                 Kursi: <span class="font-semibold">{{ $booking->bookingSeats->pluck('seat.label')->implode(', ') }}</span>
                             </p>
+                            @if ($booking->bookingSnacks->isNotEmpty())
+                                <p class="mt-1 text-sm text-gray-500">
+                                    Makanan: <span class="font-semibold">{{ $booking->bookingSnacks->map(fn ($s) => $s->snack_name . ' ×' . $s->quantity)->implode(', ') }}</span>
+                                </p>
+                            @endif
+                            @if ($booking->food_pickup_code)
+                                <p class="mt-1 text-xs font-mono text-gray-400">
+                                    Kode ambil: <span class="font-bold text-dark-green">{{ $booking->food_pickup_code }}</span>
+                                </p>
+                            @endif
                             <p class="mt-1 text-xs font-mono text-gray-400">{{ $booking->booking_code }}</p>
                         </div>
                     </div>

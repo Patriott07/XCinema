@@ -121,6 +121,24 @@
                     @endforeach
                 </div>
             </div>
+
+            @if ($booking->bookingSnacks->isNotEmpty())
+                <div class="seats">
+                    <strong style="font-size:12px;color:#6b7280;">PESANAN MAKANAN</strong>
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;">
+                        @foreach ($booking->bookingSnacks as $bsnack)
+                            <tr>
+                                <td style="padding:3px 0;">{{ $bsnack->snack_name }} <span style="color:#6b7280;">&times;{{ $bsnack->quantity }}</span></td>
+                                <td style="text-align:right;font-weight:bold;">Rp {{ number_format($bsnack->price_at_purchase * $bsnack->quantity, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        <tr>
+                            <td style="padding:5px 0;border-top:1px solid #d1d5db;">Kode Ambil Makanan</td>
+                            <td style="text-align:right;border-top:1px solid #d1d5db;font-weight:bold;">{{ $booking->food_pickup_code }}</td>
+                        </tr>
+                    </table>
+                </div>
+            @endif
         </div>
 
         <div class="footer">

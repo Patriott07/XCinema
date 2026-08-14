@@ -8,6 +8,7 @@ use App\Models\BookingSeat;
 use App\Models\Movie;
 use App\Models\Seat;
 use App\Models\Showtime;
+use App\Models\Snack;
 use App\Models\Studio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -233,5 +234,67 @@ class BookingTicketTest extends TestCase
             ->assertOk();
 
         $this->assertSame(Booking::STATUS_EXPIRED, $booking->fresh()->status);
+    }
+
+    public function test_checkout_process_with_snacks_builds_booking_and_pickup_code(): void
+    {
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+        $snack = Snack::create([
+            'name' => 'Popcorn Reguler',
+            'emoji' => '🍿',
+            'price' => 25000,
+            'is_active' => true,
+        ]);
+
+        Redis::set("lock:showtime:{$showtime->id}:seat:{$seat->id}", (string) $user->id, 'EX', 600);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('booking.checkout.process', $showtime->id), [
+                'seat_ids' => [$seat->id],
+                'snack_items' => [
+                    ['snack_id' => $snack->id, 'qty' => 2],
+                ],
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => '081234567890',
+            ]);
+
+        $response->assertCreated()->assertJsonPath('success', true);
+
+        $booking = Booking::where('user_id', $user->id)->firstOrFail();
+
+        $this->assertSame(90000, (int) $booking->total_amount);
+        $this->assertSame(50000, (int) $booking->snack_total);
+        $this->assertNotNull($booking->food_pickup_code);
+        $this->assertDatabaseHas('booking_snacks', [
+            'booking_id' => $booking->id,
+            'snack_id' => $snack->id,
+            'quantity' => 2,
+            'price_at_purchase' => 25000,
+        ]);
+    }
+
+    public function test_checkout_process_without_snacks_has_no_pickup_code(): void
+    {
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+        $seat = Seat::first();
+
+        Redis::set("lock:showtime:{$showtime->id}:seat:{$seat->id}", (string) $user->id, 'EX', 600);
+
+        $this->actingAs($user)
+            ->postJson(route('booking.checkout.process', $showtime->id), [
+                'seat_ids' => [$seat->id],
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => '081234567890',
+            ])
+            ->assertCreated();
+
+        $booking = Booking::where('user_id', $user->id)->firstOrFail();
+        $this->assertNull($booking->food_pickup_code);
+        $this->assertSame(0, (int) $booking->snack_total);
     }
 }

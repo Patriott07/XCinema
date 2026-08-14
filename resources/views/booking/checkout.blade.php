@@ -16,7 +16,7 @@
         </a>
     </nav>
 
-    <div class="space-y-6">
+    <div class="space-y-6" x-data="snackPicker(@js($snacks), @js($subtotal), @js($discount))">
         <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
             <div class="flex items-start gap-4">
                 <img
@@ -41,6 +41,52 @@
             </div>
         </div>
 
+        <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-lime-accent/20 text-xl">🍿</span>
+                    <div>
+                        <h2 class="font-display font-semibold text-dark-green">Pesan Makanan & Minuman</h2>
+                        <p class="text-xs text-gray-500">Opsional — tambah sekarang, ambil di kounter saat nonton.</p>
+                    </div>
+                </div>
+                <span x-show="selectedSnackCount > 0"
+                    class="shrink-0 rounded-full bg-[#062F28] px-3 py-1 text-xs font-bold text-lime-accent"
+                    x-text="selectedSnackCount + ' item'">
+                </span>
+            </div>
+
+            <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                <template x-for="snack in snacks" :key="snack.id">
+                    <div class="flex flex-col rounded-2xl border border-gray-100 bg-gray-50 p-3 transition hover:border-lime-accent/60">
+                        <div class="text-3xl" x-text="snack.emoji || '🍴'"></div>
+                        <p class="mt-2 text-sm font-semibold text-dark-green" x-text="snack.name"></p>
+                        <p class="mt-0.5 text-xs text-gray-500" x-text="snack.description"></p>
+                        <div class="mt-3 flex items-center justify-between">
+                            <span class="text-sm font-bold text-dark-green" x-text="formatRupiah(snack.price)"></span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" @click="remove(snack.id)" :disabled="(qty[snack.id] || 0) === 0"
+                                    class="grid h-7 w-7 place-items-center rounded-full border border-gray-300 text-dark-green transition hover:bg-gray-100 disabled:opacity-40">
+                                    −
+                                </button>
+                                <span class="w-5 text-center text-sm font-bold text-dark-green" x-text="qty[snack.id] || 0"></span>
+                                <button type="button" @click="add(snack.id)"
+                                    class="grid h-7 w-7 place-items-center rounded-full bg-[#062F28] text-lime-accent transition hover:opacity-90">
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="selectedSnackCount > 0"
+                class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 px-4 py-3 text-sm">
+                <span class="text-gray-500" x-text="snackText"></span>
+                <span class="font-bold text-dark-green" x-text="formatRupiah(snackTotal)"></span>
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
                 <h2 class="font-display font-semibold text-dark-green">Detail Pembayaran</h2>
@@ -55,8 +101,12 @@
                         <dd class="font-medium text-dark-green">{{ $seats->count() }} kursi</dd>
                     </div>
                     <div class="flex justify-between border-t border-gray-100 pt-3">
-                        <dt class="text-gray-600">Subtotal</dt>
+                        <dt class="text-gray-600">Subtotal tiket</dt>
                         <dd class="font-medium text-dark-green">Rp {{ number_format($subtotal, 0, ',', '.') }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">Makanan & minuman</dt>
+                        <dd class="font-medium text-dark-green" x-text="formatRupiah(snackTotal)"></dd>
                     </div>
 
                     @if ($discount > 0)
@@ -71,7 +121,7 @@
 
                     <div class="flex justify-between text-lg font-display font-bold text-dark-green border-t border-gray-100 pt-3">
                         <dt>Total Bayar</dt>
-                        <dd>Rp {{ number_format($total, 0, ',', '.') }}</dd>
+                        <dd x-text="formatRupiah(grandTotal)"></dd>
                     </div>
                 </dl>
             </div>
@@ -83,6 +133,12 @@
                     @csrf
                     <template x-for="seatId in seatIds" :key="seatId">
                         <input type="hidden" name="seat_ids[]" :value="seatId">
+                    </template>
+                    <template x-for="(item, index) in snackItems" :key="item.snack_id">
+                        <div>
+                            <input type="hidden" :name="'snack_items[' + index + '][snack_id]'" :value="item.snack_id">
+                            <input type="hidden" :name="'snack_items[' + index + '][qty]'" :value="item.qty">
+                        </div>
                     </template>
 
                     <div class="mt-4 space-y-4">
@@ -143,6 +199,51 @@
 @push('scripts')
 <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ $clientKey }}"></script>
 <script>
+    function snackPicker(snacks, seatSubtotal, discount) {
+        return {
+            snacks,
+            seatSubtotal,
+            discount,
+            qty: {},
+
+            get snackItems() {
+                return this.snacks
+                    .filter(s => (this.qty[s.id] || 0) > 0)
+                    .map(s => ({ snack_id: s.id, qty: this.qty[s.id] }));
+            },
+            get selectedSnackCount() {
+                return this.snackItems.length;
+            },
+            get snackTotal() {
+                return this.snacks.reduce(
+                    (sum, s) => sum + (this.qty[s.id] || 0) * s.price,
+                    0
+                );
+            },
+            get grandTotal() {
+                return this.seatSubtotal + this.snackTotal - this.discount;
+            },
+            get snackText() {
+                return this.snackItems
+                    .map(item => {
+                        const s = this.snacks.find(x => x.id === item.snack_id);
+                        return (s ? s.name : 'Item') + ' x' + item.qty;
+                    })
+                    .join(', ');
+            },
+
+            add(id) {
+                this.qty[id] = (this.qty[id] || 0) + 1;
+            },
+            remove(id) {
+                this.qty[id] = Math.max(0, (this.qty[id] || 0) - 1);
+            },
+            formatRupiah(v) {
+                return 'Rp ' + new Intl.NumberFormat('id-ID').format(v);
+            },
+        };
+    }
+
     function checkoutHandler() {
         return {
             seatIds: @json($seats->pluck('id')->toArray()),

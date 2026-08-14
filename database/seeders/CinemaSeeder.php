@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Movie;
 use App\Models\Seat;
 use App\Models\Showtime;
+use App\Models\Snack;
 use App\Models\Studio;
 use App\Models\User;
 use Carbon\Carbon;
@@ -78,6 +79,30 @@ class CinemaSeeder extends Seeder
                 ]
             );
         });
+
+        $snacks = [
+            ['name' => 'Popcorn Reguler', 'description' => 'Popcorn buttery 32oz', 'price' => 25000, 'emoji' => '🍿'],
+            ['name' => 'Popcorn Jumbo', 'description' => 'Popcorn buttery 64oz, cukup untuk berbagi', 'price' => 45000, 'emoji' => '🍿'],
+            ['name' => 'Soda Reguler', 'description' => 'Soda dingin dengan es', 'price' => 20000, 'emoji' => '🥤'],
+            ['name' => 'Air Mineral', 'description' => 'Air mineral kemasan 600ml', 'price' => 12000, 'emoji' => '💧'],
+            ['name' => 'Es Teh Manis', 'description' => 'Teh manis dingin', 'price' => 18000, 'emoji' => '🍵'],
+            ['name' => 'Combo Popcorn + Soda', 'description' => 'Popcorn reguler + soda reguler (hemat Rp5.000)', 'price' => 40000, 'emoji' => '🍿🥤'],
+            ['name' => 'Cokelat Bar', 'description' => 'Cokelat batang premium', 'price' => 15000, 'emoji' => '🍫'],
+            ['name' => 'Kentang Goreng', 'description' => 'Kentang goreng crispy dengan saus', 'price' => 30000, 'emoji' => '🍟'],
+        ];
+
+        foreach ($snacks as $snack) {
+            Snack::updateOrCreate(
+                ['name' => $snack['name']],
+                [
+                    'emoji' => $snack['emoji'],
+                    'description' => $snack['description'],
+                    'price' => $snack['price'],
+                    'image_url' => null,
+                    'is_active' => true,
+                ]
+            );
+        }
 
         $priceBase = 40000;
         foreach ($movies as $movie) {

@@ -43,6 +43,28 @@
                         {{ $booking->bookingSeats->pluck('seat.label')->implode(', ') }}
                     </dd>
                 </div>
+
+                @if ($booking->bookingSnacks->isNotEmpty())
+                    <div class="border-t border-gray-200 pt-3">
+                        <dt class="text-gray-600 mb-2">Makanan & Minuman</dt>
+                        <dd class="space-y-1">
+                            @foreach ($booking->bookingSnacks as $snack)
+                                <div class="flex items-center justify-between text-sm">
+                                    <span class="text-dark-green">{{ $snack->snack_name }} × {{ $snack->quantity }}</span>
+                                    <span class="text-gray-500">Rp {{ number_format($snack->price_at_purchase * $snack->quantity, 0, ',', '.') }}</span>
+                                </div>
+                            @endforeach
+                        </dd>
+                    </div>
+                @endif
+
+                @if ($booking->food_pickup_code)
+                    <div class="mt-4 rounded-xl border border-dashed border-[#062F28]/30 bg-[#9FE870]/10 px-4 py-3">
+                        <p class="text-xs text-gray-600">Kode ambil makanan di kounter:</p>
+                        <p class="font-mono text-lg font-bold tracking-widest text-dark-green">{{ $booking->food_pickup_code }}</p>
+                    </div>
+                @endif
+
                 <div class="flex justify-between border-t border-gray-200 pt-3 font-display font-bold text-dark-green">
                     <dt>Total Dibayar</dt>
                     <dd>Rp {{ number_format($booking->total_amount, 0, ',', '.') }}</dd>

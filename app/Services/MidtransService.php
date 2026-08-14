@@ -29,11 +29,29 @@ class MidtransService
      */
     public function createSnapToken(Booking $booking): string
     {
-        $booking->loadMissing(['showtime.movie', 'showtime.studio', 'user', 'bookingSeats.seat']);
+        $booking->loadMissing(['showtime.movie', 'showtime.studio', 'user', 'bookingSeats.seat', 'bookingSnacks']);
 
         if (empty(config('midtrans.server_key')) || empty(config('midtrans.client_key'))) {
             return $this->mockSnapToken($booking);
         }
+
+        $itemDetails = $booking->bookingSeats->map(function ($bs) use ($booking) {
+            return [
+                'id' => (string) $bs->seat->id,
+                'price' => (int) $bs->price_at_purchase,
+                'quantity' => 1,
+                'name' => "{$booking->showtime->movie->title} - {$bs->seat->label}",
+            ];
+        });
+
+        $itemDetails = $itemDetails->concat($booking->bookingSnacks->map(function ($bsnack) {
+            return [
+                'id' => 'snack-'.$bsnack->snack_id,
+                'price' => (int) $bsnack->price_at_purchase,
+                'quantity' => (int) $bsnack->quantity,
+                'name' => $bsnack->snack_name,
+            ];
+        }));
 
         $params = [
             'transaction_details' => [
@@ -45,14 +63,7 @@ class MidtransService
                 'email' => $booking->user->email,
                 'phone' => $booking->user->phone,
             ],
-            'item_details' => $booking->bookingSeats->map(function ($bs) use ($booking) {
-                return [
-                    'id' => $bs->seat->id,
-                    'price' => (int) $bs->price_at_purchase,
-                    'quantity' => 1,
-                    'name' => "{$booking->showtime->movie->title} - {$bs->seat->label}",
-                ];
-            })->toArray(),
+            'item_details' => $itemDetails->toArray(),
             'custom_expiry' => [
                 'order_time' => now()->format('Y-m-d H:i:s O'),
                 'expiry_duration' => 15,

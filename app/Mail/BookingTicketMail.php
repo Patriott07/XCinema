@@ -33,7 +33,7 @@ class BookingTicketMail extends Mailable
 
     public function attachments(): array
     {
-        $this->booking->loadMissing(['showtime.movie', 'showtime.studio', 'bookingSeats.seat']);
+        $this->booking->loadMissing(['showtime.movie', 'showtime.studio', 'bookingSeats.seat', 'bookingSnacks']);
 
         $pdf = Pdf::loadView('booking.ticket', ['booking' => $this->booking]);
         $pdf->setPaper('a5', 'landscape');

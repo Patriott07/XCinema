@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Booking extends Model
 {
@@ -33,6 +34,8 @@ class Booking extends Model
         'customer_phone',
         'total_amount',
         'discount_amount',
+        'snack_total',
+        'food_pickup_code',
         'status',
         'snap_token',
         'paid_at',
@@ -58,6 +61,31 @@ class Booking extends Model
     public function bookingSeats(): HasMany
     {
         return $this->hasMany(BookingSeat::class);
+    }
+
+    public function bookingSnacks(): HasMany
+    {
+        return $this->hasMany(BookingSnack::class);
+    }
+
+    public function snacks(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(Snack::class, BookingSnack::class, 'booking_id', 'id');
+    }
+
+    public function seatsSubtotal(): int
+    {
+        return $this->bookingSeats->sum('price_at_purchase');
+    }
+
+    public function snackSubtotal(): int
+    {
+        return $this->bookingSnacks->sum(fn ($bs) => $bs->price_at_purchase * $bs->quantity);
+    }
+
+    public static function generateFoodPickupCode(): string
+    {
+        return 'FM-'.strtoupper(Str::random(6));
     }
 
     public function isPaid(): bool
