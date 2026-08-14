@@ -71,6 +71,50 @@ class MovieShowtimeTest extends TestCase
             ->assertSee('Upcoming');
     }
 
+    public function test_movie_detail_page_shows_trailer_and_gallery(): void
+    {
+        $movie = Movie::where('slug', 'silent-horizon')->first();
+        $movie->update([
+            'trailer_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        ]);
+        $movie->galleries()->create(['image_url' => '/storage/movie-galleries/g1.jpg', 'sort_order' => 1]);
+        $movie->galleries()->create(['image_url' => '/storage/movie-galleries/g2.jpg', 'sort_order' => 2]);
+
+        $this->get(route('movies.show', $movie->slug))
+            ->assertOk()
+            ->assertSee('youtube.com/embed/dQw4w9WgXcQ', false)
+            ->assertSee('Trailer', false)
+            ->assertSee('Galeri Foto', false)
+            ->assertSee('/storage/movie-galleries/g1.jpg', false);
+    }
+
+    public function test_movie_detail_page_hides_trailer_when_empty(): void
+    {
+        $this->get(route('movies.show', 'silent-horizon'))
+            ->assertOk()
+            ->assertDontSee('youtube.com/embed/');
+    }
+
+    public function test_admin_movie_create_flushes_catalog_cache(): void
+    {
+        Cache::forget(MovieCatalogService::NOW_SHOWING_KEY);
+        Cache::forget(MovieCatalogService::UPCOMING_KEY);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post(route('admin.movies.store'), [
+            'title' => 'Neon District',
+            'synopsis' => 'Sinopsis',
+            'duration_minutes' => 105,
+            'rating' => '17+',
+            'status' => 'upcoming',
+            'release_date' => now()->addDay()->toDateString(),
+        ])->assertRedirect(route('admin.movies.index'));
+
+        $this->assertFalse(Cache::has(MovieCatalogService::NOW_SHOWING_KEY));
+        $this->assertFalse(Cache::has(MovieCatalogService::UPCOMING_KEY));
+    }
+
     public function test_homepage_uses_redis_cache(): void
     {
         $this->get(route('home'))->assertOk();

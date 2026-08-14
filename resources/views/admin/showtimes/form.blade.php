@@ -16,7 +16,8 @@
         <div class="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
             <h1 class="font-display text-xl font-bold text-dark-green">{{ $showtime ? 'Edit Jadwal Tayang' : 'Tambah Jadwal Tayang' }}</h1>
 
-            <form method="POST" action="{{ $showtime ? route('admin.showtimes.update', $showtime) : route('admin.showtimes.store') }}" class="mt-6 space-y-5">
+            <form method="POST" action="{{ $showtime ? route('admin.showtimes.update', $showtime) : route('admin.showtimes.store') }}" class="mt-6 space-y-5"
+                x-data="showtimeForm(@js($movies->map(fn ($m) => ['id' => $m->id, 'base_price' => $m->base_price])->values()), @js(old('price', $showtime?->price ?? null)))">
                 @csrf
                 @if ($showtime)
                     @method('PUT')
@@ -24,7 +25,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Film</label>
-                    <select name="movie_id" required
+                    <select name="movie_id" required x-model="movie_id" @change="prefillPrice()"
                         class="mt-1 w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-dark-green outline-none transition focus:border-lime-accent focus:ring-2 focus:ring-lime-accent/20">
                         <option value="">Pilih film...</option>
                         @foreach ($movies as $movie)
@@ -75,8 +76,9 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Harga Tiket (Rp)</label>
-                    <input type="number" name="price" min="1" required value="{{ old('price', $showtime->price ?? '') }}"
+                    <input type="number" name="price" min="1" required x-model="price"
                         class="mt-1 w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-dark-green outline-none transition focus:border-lime-accent focus:ring-2 focus:ring-lime-accent/20" />
+                    <p class="mt-1 text-xs text-gray-500" x-show="priceHint" x-text="priceHint" x-cloak></p>
                     @error('price')<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
                 </div>
 
@@ -90,3 +92,28 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    function showtimeForm(movies, existingPrice) {
+        return {
+            movies,
+            movie_id: '{{ old('movie_id', $showtime?->movie_id ?? '') }}',
+            price: existingPrice ?? '',
+            priceHint: '',
+
+            prefillPrice() {
+                if (this.price && this.price !== '') return;
+
+                const movie = this.movies.find((m) => String(m.id) === String(this.movie_id));
+                if (movie && movie.base_price) {
+                    this.price = movie.base_price;
+                    this.priceHint = 'Harga dasar dari film ini: Rp ' + new Intl.NumberFormat('id-ID').format(movie.base_price);
+                } else {
+                    this.priceHint = '';
+                }
+            },
+        };
+    }
+</script>
+@endpush

@@ -16,7 +16,7 @@ class MovieController extends Controller
      */
     public function show(string $slug): View
     {
-        $movie = Movie::where('slug', $slug)->first();
+        $movie = Movie::with('galleries')->where('slug', $slug)->first();
 
         if (! $movie) {
             throw new ModelNotFoundException('Film tidak ditemukan.');

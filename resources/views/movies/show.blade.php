@@ -41,6 +41,55 @@
                 <p class="text-dark-green/80">{{ $movie->synopsis ?: 'Sinopsis belum tersedia untuk film ini.' }}</p>
             </div>
 
+            @if ($movie->trailerEmbedUrl())
+                <div class="mt-8">
+                    <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Trailer</h2>
+                    <div class="overflow-hidden rounded-3xl border border-border-soft bg-white shadow-sm">
+                        <div class="aspect-video w-full">
+                            <iframe
+                                src="{{ $movie->trailerEmbedUrl() }}"
+                                title="{{ $movie->title }} — Trailer"
+                                class="h-full w-full"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowfullscreen
+                            ></iframe>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($movie->galleries->isNotEmpty())
+                <div class="mt-8">
+                    <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Galeri Foto</h2>
+                    <div x-data="{ lightbox: null }">
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            @foreach ($movie->galleries as $gallery)
+                                <button type="button" @click="lightbox = '{{ $gallery->image_url }}'"
+                                    class="group aspect-[4/3] overflow-hidden rounded-2xl border border-border-soft bg-white">
+                                    <img src="{{ $gallery->image_url }}" alt="{{ $gallery->caption ?: $movie->title }}"
+                                        class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                        loading="lazy">
+                                </button>
+                            @endforeach
+                        </div>
+
+                        <template x-teleport="body">
+                            <div x-show="lightbox" x-transition.opacity x-cloak
+                                class="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-6"
+                                @keydown.escape.window="lightbox = null">
+                                <button type="button" @click="lightbox = null"
+                                    class="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20">
+                                    <x-icon name="x" class="h-5 w-5" />
+                                </button>
+                                <figure x-show="lightbox" x-transition class="max-h-full">
+                                    <img :src="lightbox" alt="Galeri {{ $movie->title }}" class="max-h-[80vh] rounded-2xl object-contain">
+                                </figure>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            @endif
+
             <div class="mt-8">
                 <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Pilih Jadwal Tayang</h2>
 

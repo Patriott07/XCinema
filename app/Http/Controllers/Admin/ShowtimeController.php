@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Movie;
 use App\Models\Showtime;
 use App\Models\Studio;
+use App\Services\MovieCatalogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class AdminShowtimeController extends Controller
+class ShowtimeController extends Controller
 {
     public function index(): View
     {
@@ -31,7 +32,7 @@ class AdminShowtimeController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MovieCatalogService $catalog): RedirectResponse
     {
         $data = $this->validated($request);
 
@@ -40,6 +41,8 @@ class AdminShowtimeController extends Controller
         }
 
         Showtime::create($data);
+
+        $catalog->flush();
 
         return redirect()->route('admin.showtimes.index')
             ->with('status', 'Jadwal tayang berhasil ditambahkan.');
@@ -54,7 +57,7 @@ class AdminShowtimeController extends Controller
         ]);
     }
 
-    public function update(Request $request, Showtime $showtime): RedirectResponse
+    public function update(Request $request, Showtime $showtime, MovieCatalogService $catalog): RedirectResponse
     {
         $data = $this->validated($request);
 
@@ -64,11 +67,13 @@ class AdminShowtimeController extends Controller
 
         $showtime->update($data);
 
+        $catalog->flush();
+
         return redirect()->route('admin.showtimes.index')
             ->with('status', 'Jadwal tayang berhasil diperbarui.');
     }
 
-    public function destroy(Showtime $showtime): RedirectResponse
+    public function destroy(Showtime $showtime, MovieCatalogService $catalog): RedirectResponse
     {
         if ($showtime->bookings()->exists()) {
             return redirect()->route('admin.showtimes.index')
@@ -76,6 +81,8 @@ class AdminShowtimeController extends Controller
         }
 
         $showtime->delete();
+
+        $catalog->flush();
 
         return redirect()->route('admin.showtimes.index')
             ->with('status', 'Jadwal tayang berhasil dihapus.');

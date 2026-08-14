@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\Admin\AdminBookingController;
-use App\Http\Controllers\Admin\AdminDashboardController;
-use App\Http\Controllers\Admin\AdminMovieController;
-use App\Http\Controllers\Admin\AdminShowtimeController;
 use App\Http\Controllers\Admin\AdminSnackController;
 use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Admin\BookingManagementController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MovieController as AdminMovieController;
+use App\Http\Controllers\Admin\ShowtimeController as AdminShowtimeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
@@ -42,13 +42,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-tickets', [CheckoutController::class, 'myTickets'])->name('my-tickets');
 
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::resource('movies', AdminMovieController::class)->except(['show']);
         Route::resource('showtimes', AdminShowtimeController::class)->except(['show']);
         Route::resource('snacks', AdminSnackController::class)->except(['show']);
-        Route::resource('bookings', AdminBookingController::class)->only(['index', 'show']);
-        Route::post('/bookings/{booking}/cancel', [AdminBookingController::class, 'cancel'])->name('bookings.cancel');
+        Route::get('/bookings/export', [BookingManagementController::class, 'export'])->name('bookings.export');
+        Route::resource('bookings', BookingManagementController::class)->only(['index', 'show']);
+        Route::post('/bookings/{booking}/cancel', [BookingManagementController::class, 'cancel'])->name('bookings.cancel');
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
     });
 

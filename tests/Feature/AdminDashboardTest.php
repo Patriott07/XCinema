@@ -284,4 +284,78 @@ class AdminDashboardTest extends TestCase
 
         $this->assertDatabaseHas('movies', ['id' => $movie->id]);
     }
+
+    public function test_admin_can_create_movie_with_trailer_and_gallery(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $poster = new UploadedFile(tempnam(sys_get_temp_dir(), 'poster'), 'poster.png', 'image/png', null, true);
+        file_put_contents($poster->getPathname(), $png);
+        $gallery1 = new UploadedFile(tempnam(sys_get_temp_dir(), 'gal1'), 'gal1.png', 'image/png', null, true);
+        file_put_contents($gallery1->getPathname(), $png);
+
+        $this->actingAs($admin)
+            ->post(route('admin.movies.store'), [
+                'title' => 'Midnight Runway',
+                'synopsis' => 'Sinopsis',
+                'duration_minutes' => 110,
+                'rating' => '17+',
+                'status' => 'now_showing',
+                'release_date' => now()->toDateString(),
+                'trailer_url' => 'https://www.youtube.com/watch?v=abcdefghijk',
+                'base_price' => 50000,
+                'projection_type' => 'IMAX',
+                'poster' => $poster,
+                'gallery_images' => [$gallery1],
+            ])
+            ->assertRedirect(route('admin.movies.index'));
+
+        $movie = Movie::where('slug', 'midnight-runway')->firstOrFail();
+        $this->assertSame('https://www.youtube.com/watch?v=abcdefghijk', $movie->trailer_url);
+        $this->assertSame(50000, $movie->base_price);
+        $this->assertSame('IMAX', $movie->projection_type);
+        $this->assertStringContainsString('/storage/movie-posters/', $movie->poster_url);
+        $this->assertSame(1, $movie->galleries()->count());
+        $this->assertStringContainsString('/storage/movie-galleries/', $movie->galleries()->first()->image_url);
+        $this->assertNotEmpty(Storage::disk('public')->allFiles('movie-galleries'));
+    }
+
+    public function test_admin_movies_index_renders_modal(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.movies.index'))
+            ->assertOk()
+            ->assertSee('Movies Catalog', false)
+            ->assertSee('Add Movie', false);
+    }
+
+    public function test_admin_bookings_export_returns_csv(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $showtime = $this->makeShowtime();
+
+        $booking = Booking::create([
+            'booking_code' => 'EC-EXPORT1',
+            'user_id' => $user->id,
+            'showtime_id' => $showtime->id,
+            'status' => Booking::STATUS_PAID,
+            'total_amount' => 40000,
+            'discount_amount' => 0,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'customer_phone' => '081234567890',
+            'paid_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.bookings.export'))
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+            ->assertSee('EC-EXPORT1', false);
+    }
 }
