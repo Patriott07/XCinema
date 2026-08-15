@@ -10,6 +10,7 @@ use App\Models\Seat;
 use App\Models\Showtime;
 use App\Models\Snack;
 use App\Services\MidtransService;
+use App\Services\WhatsAppService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -382,6 +383,7 @@ class CheckoutController extends Controller
         ]);
 
         $this->sendTicketEmail($booking);
+        $this->sendTicketWhatsApp($booking);
     }
 
     private function sendTicketEmail(Booking $booking): void
@@ -392,6 +394,15 @@ class CheckoutController extends Controller
                 ->send(new BookingTicketMail($booking));
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim email tiket '.$booking->booking_code.': '.$e->getMessage());
+        }
+    }
+
+    private function sendTicketWhatsApp(Booking $booking): void
+    {
+        try {
+            app(WhatsAppService::class)->sendTicket($booking);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim WhatsApp tiket '.$booking->booking_code.': '.$e->getMessage());
         }
     }
 
