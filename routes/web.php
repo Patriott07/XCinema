@@ -8,8 +8,10 @@ use App\Http\Controllers\Admin\MovieController as AdminMovieController;
 use App\Http\Controllers\Admin\ShowtimeController as AdminShowtimeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\FnbController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MovieController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SeatSelectionController;
 use App\Http\Controllers\ShowtimeController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +42,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/my-tickets', [CheckoutController::class, 'myTickets'])->name('my-tickets');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::middleware('staff')->prefix('fnb')->name('fnb.')->group(function () {
+        Route::get('/', [FnbController::class, 'dashboard'])->name('dashboard');
+        Route::get('/orders', [FnbController::class, 'orders'])->name('orders');
+        Route::post('/orders/{booking}/complete', [FnbController::class, 'complete'])->name('orders.complete');
+    });
 
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

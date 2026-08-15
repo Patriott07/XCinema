@@ -20,6 +20,10 @@ class Booking extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const FOOD_WAITING = 'waiting';
+
+    public const FOOD_COMPLETED = 'completed';
+
     /**
      * Batas waktu pembayaran (menit), sinkron dengan custom_expiry Snap.
      */
@@ -36,6 +40,7 @@ class Booking extends Model
         'discount_amount',
         'snack_total',
         'food_pickup_code',
+        'food_status',
         'status',
         'snap_token',
         'paid_at',
@@ -104,6 +109,21 @@ class Booking extends Model
     public function isExpired(): bool
     {
         return $this->status === self::STATUS_EXPIRED;
+    }
+
+    public function hasSnacks(): bool
+    {
+        return $this->snack_total > 0 && ! empty($this->food_pickup_code);
+    }
+
+    public function isFoodWaiting(): bool
+    {
+        return $this->hasSnacks() && $this->food_status !== self::FOOD_COMPLETED;
+    }
+
+    public function isFoodCompleted(): bool
+    {
+        return $this->hasSnacks() && $this->food_status === self::FOOD_COMPLETED;
     }
 
     public static function activeForShowtime(int $showtimeId): \Illuminate\Database\Eloquent\Builder

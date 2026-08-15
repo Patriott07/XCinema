@@ -54,6 +54,8 @@
                             <td class="px-6 py-4">
                                 @if ($user->isAdmin())
                                     <span class="inline-flex rounded-full bg-dark-green px-2.5 py-0.5 text-[11px] font-bold text-lime-accent">Admin</span>
+                                @elseif ($user->isFnbStaff())
+                                    <span class="inline-flex rounded-full bg-lime-accent/25 px-2.5 py-0.5 text-[11px] font-bold text-dark-green">Staff F&B</span>
                                 @else
                                     <span class="inline-flex rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-gray-soft">Member</span>
                                 @endif
@@ -128,6 +130,7 @@
                             <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-soft">Role</label>
                             <select name="role" x-model="form.role" class="w-full rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-sm text-dark-green outline-none transition focus:border-lime-accent">
                                 <option value="customer">Member</option>
+                                <option value="staff">Staff F&B</option>
                                 <option value="admin">Admin</option>
                             </select>
                         </div>

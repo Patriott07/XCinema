@@ -48,11 +48,18 @@
                 <a href="{{ route('home') }}#snacks" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green">F&amp;B</a>
                 @auth
                     <a href="{{ route('my-tickets') }}" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green {{ request()->routeIs('my-tickets') ? 'text-dark-green bg-dark-green/5' : '' }}">Tiket Saya</a>
+                    <a href="{{ route('profile.edit') }}" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green {{ request()->routeIs('profile.edit') ? 'text-dark-green bg-dark-green/5' : '' }}">Profil</a>
                 @endauth
             </nav>
 
             <nav class="hidden items-center gap-2 lg:flex">
                 @auth
+                    @if(auth()->user()->isFnbStaff())
+                        <a href="{{ route('fnb.dashboard') }}" class="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-dark-green transition hover:bg-dark-green hover:text-lime-accent {{ request()->routeIs('fnb.*') ? 'bg-dark-green text-lime-accent' : '' }}">
+                            <x-icon name="popcorn" class="h-4 w-4" />
+                            Loket F&amp;B
+                        </a>
+                    @endif
                     <div class="hidden sm:flex items-center gap-2 rounded-xl border border-border-soft bg-white px-3 py-1.5">
                         <span class="grid h-6 w-6 place-items-center rounded-full bg-lime-accent text-[10px] font-bold text-dark-green">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
@@ -86,6 +93,10 @@
                 <a href="{{ route('home') }}#snacks" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">F&amp;B</a>
                 @auth
                     <a href="{{ route('my-tickets') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Tiket Saya</a>
+                    <a href="{{ route('profile.edit') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Profil</a>
+                    @if(auth()->user()->isFnbStaff())
+                        <a href="{{ route('fnb.dashboard') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Loket F&amp;B</a>
+                    @endif
                     @if(auth()->user()->isAdmin())
                         <a href="{{ route('admin.dashboard') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Dashboard Admin</a>
                     @endif

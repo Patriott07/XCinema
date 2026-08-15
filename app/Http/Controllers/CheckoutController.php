@@ -378,6 +378,7 @@ class CheckoutController extends Controller
         $booking->update([
             'status' => Booking::STATUS_PAID,
             'paid_at' => now(),
+            'food_status' => $booking->hasSnacks() ? Booking::FOOD_WAITING : $booking->food_status,
         ]);
 
         $this->sendTicketEmail($booking);

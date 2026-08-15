@@ -46,6 +46,11 @@
             <x-icon name="external-link" class="h-4 w-4 shrink-0" />
             Lihat Situs
         </a>
+        <a href="{{ route('fnb.dashboard') }}"
+            class="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-gray-soft transition duration-200 hover:bg-ink hover:text-dark-green">
+            <x-icon name="popcorn" class="h-4 w-4 shrink-0" />
+            Loket F&amp;B
+        </a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit"

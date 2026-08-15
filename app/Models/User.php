@@ -59,4 +59,12 @@ class User extends Authenticatable
     {
         return $this->role === 'admin';
     }
+
+    /**
+     * Petugas loket F&B (boleh admin juga).
+     */
+    public function isFnbStaff(): bool
+    {
+        return in_array($this->role, ['staff', 'admin'], true);
+    }
 }

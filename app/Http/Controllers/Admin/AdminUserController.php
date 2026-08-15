@@ -37,7 +37,7 @@ class AdminUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:20'],
-            'role' => ['required', 'in:customer,admin'],
+            'role' => ['required', 'in:customer,staff,admin'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
@@ -63,7 +63,7 @@ class AdminUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'phone' => ['nullable', 'string', 'max:20'],
-            'role' => ['required', 'in:customer,admin'],
+            'role' => ['required', 'in:customer,staff,admin'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
 

@@ -102,6 +102,10 @@ class AuthController extends Controller
             return redirect()->route('admin.dashboard');
         }
 
+        if (Auth::user()?->isFnbStaff()) {
+            return redirect()->route('fnb.dashboard');
+        }
+
         return redirect()->route('home');
     }
 }
