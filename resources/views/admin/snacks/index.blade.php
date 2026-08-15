@@ -5,7 +5,7 @@
 @section('breadcrumb', 'Kelola menu makanan dan minuman yang ditampilkan di halaman checkout.')
 
 @section('content')
-    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-aos="fade-up">
         <div>
             <h1 class="font-display text-2xl font-bold text-dark-green">Menu Snack</h1>
             <p class="mt-1 text-sm text-gray-500">{{ $snacks->count() }} menu terdaftar.</p>
@@ -17,7 +17,7 @@
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         @foreach ($snacks as $snack)
-            <div class="flex flex-col rounded-3xl border border-gray-100 bg-white p-4 shadow-sm transition hover:shadow-md">
+            <div class="flex flex-col rounded-3xl border border-gray-100 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md" data-aos="fade-up" data-aos-delay="{{ $loop->index * 40 }}">
                 <div class="relative h-36 w-full overflow-hidden rounded-2xl bg-gray-100">
                     @if ($snack->image_url)
                         <img src="{{ $snack->image_url }}" alt="{{ $snack->name }}" class="h-full w-full object-cover">

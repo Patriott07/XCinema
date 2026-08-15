@@ -2,7 +2,7 @@
     'movie' => null,
 ])
 
-<article class="group flex flex-col overflow-hidden rounded-3xl border border-border-soft bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-dark-green/5">
+<article class="group flex flex-col overflow-hidden rounded-3xl border border-border-soft bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-dark-green/5 active:scale-[0.98]" data-aos="fade-up">
     <a href="{{ route('movies.show', $movie->slug) }}" class="block">
         <div class="relative aspect-[2/3] overflow-hidden bg-dark-green">
             @if ($movie->poster_url)

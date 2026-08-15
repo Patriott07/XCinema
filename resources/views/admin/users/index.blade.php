@@ -3,7 +3,7 @@
 @section('title', 'Kelola Pengguna')
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3" data-aos="fade-up">
         <div>
             <h1 class="font-display text-2xl font-bold text-dark-green">Users</h1>
             <p class="mt-1 text-sm text-gray-soft">{{ $users->total() }} akun terdaftar · kelola member & admin</p>
@@ -25,7 +25,7 @@
         @endif
     </div>
 
-    <div class="overflow-hidden rounded-3xl bg-white shadow-sm" x-data="userModal(@js($openModal), @js($editingUser))">
+    <div class="overflow-hidden rounded-3xl bg-white shadow-sm" x-data="userModal(@js($openModal), @js($editingUser))" data-aos="fade-up" data-aos-delay="100">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>

@@ -6,14 +6,14 @@
 
 @section('content')
     <div class="mx-auto max-w-2xl">
-        <div class="mb-6 flex items-center gap-2 text-sm text-gray-500">
+        <div class="mb-6 flex items-center gap-2 text-sm text-gray-500" data-aos="fade-up">
             <a href="{{ route('admin.showtimes.index') }}" class="flex items-center gap-1.5 hover:text-dark-green">
                 <x-icon name="chevron-left" class="h-4 w-4" />
                 Kembali
             </a>
         </div>
 
-        <div class="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+        <div class="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8" data-aos="fade-up" data-aos-delay="80">
             <h1 class="font-display text-xl font-bold text-dark-green">{{ $showtime ? 'Edit Jadwal Tayang' : 'Tambah Jadwal Tayang' }}</h1>
 
             <form method="POST" action="{{ $showtime ? route('admin.showtimes.update', $showtime) : route('admin.showtimes.store') }}" class="mt-6 space-y-5"

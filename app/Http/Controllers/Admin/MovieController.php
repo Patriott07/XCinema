@@ -18,21 +18,12 @@ class MovieController extends Controller
     {
         return view('admin.movies.index', [
             'movies' => $this->moviesQuery($request),
-            'openModal' => null,
-            'editingMovie' => null,
         ]);
     }
 
-    /**
-     * Tambah film dibuka langsung lewat modal di halaman index.
-     */
     public function create(): View
     {
-        return view('admin.movies.index', [
-            'movies' => $this->moviesQuery(),
-            'openModal' => 'create',
-            'editingMovie' => null,
-        ]);
+        return view('admin.movies.form', ['movie' => null]);
     }
 
     public function store(Request $request, MovieCatalogService $catalog): RedirectResponse
@@ -42,6 +33,7 @@ class MovieController extends Controller
         $movie = Movie::create($data + ['slug' => $this->uniqueSlug($data['title'])]);
 
         $this->handlePoster($request, $movie);
+        $this->handleTrailer($request, $movie);
         $this->handleGallery($request, $movie);
 
         $catalog->flush();
@@ -50,16 +42,9 @@ class MovieController extends Controller
             ->with('status', 'Film berhasil ditambahkan.');
     }
 
-    /**
-     * Edit film dibuka langsung lewat modal di halaman index.
-     */
     public function edit(Movie $movie): View
     {
-        return view('admin.movies.index', [
-            'movies' => $this->moviesQuery(),
-            'openModal' => 'edit',
-            'editingMovie' => $movie->load('galleries'),
-        ]);
+        return view('admin.movies.form', ['movie' => $movie->load('galleries')]);
     }
 
     public function update(Request $request, Movie $movie, MovieCatalogService $catalog): RedirectResponse
@@ -74,6 +59,7 @@ class MovieController extends Controller
         $movie->update($data + ['slug' => $slug]);
 
         $this->handlePoster($request, $movie);
+        $this->handleTrailer($request, $movie);
         $this->handleGallery($request, $movie, true);
 
         $catalog->flush();
@@ -118,6 +104,8 @@ class MovieController extends Controller
             'poster' => ['nullable', 'image', 'max:2048'],
             'poster_url' => ['nullable', 'url', 'max:1000'],
             'trailer_url' => ['nullable', 'url', 'max:1000'],
+            'trailer_file' => ['nullable', 'file', 'mimes:mp4,webm,ogg,mov', 'max:20480'],
+            'remove_trailer' => ['nullable', 'boolean'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:999'],
             'projection_type' => ['nullable', 'in:2D,3D,IMAX'],
             'base_price' => ['nullable', 'integer', 'min:1000', 'max:5000000'],
@@ -140,6 +128,26 @@ class MovieController extends Controller
         }
 
         return $slug;
+    }
+
+    /**
+     * Simpan file trailer yang di-upload, atau hapus bila diminta.
+     */
+    private function handleTrailer(Request $request, Movie $movie): void
+    {
+        if ($request->hasFile('trailer_file')) {
+            if ($movie->trailer_file) {
+                \Storage::disk('public')->delete($movie->trailer_file);
+            }
+
+            $path = $request->file('trailer_file')->store('movie-trailers', 'public');
+            $movie->update(['trailer_file' => $path, 'trailer_url' => null]);
+        } elseif ($request->boolean('remove_trailer')) {
+            if ($movie->trailer_file) {
+                \Storage::disk('public')->delete($movie->trailer_file);
+            }
+            $movie->update(['trailer_file' => null]);
+        }
     }
 
     /**

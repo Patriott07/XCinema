@@ -16,6 +16,10 @@
 </head>
 <body class="min-h-screen bg-ink font-sans text-dark-green antialiased">
 
+    @php
+    $pendingCount = \App\Models\Booking::where('status', \App\Models\Booking::STATUS_PENDING)->count();
+@endphp
+
     <div x-data="{ sidebarOpen: false }" class="flex min-h-screen gap-4 p-4 lg:p-5">
 
         <aside class="sticky top-4 hidden h-fit w-[270px] shrink-0 self-start lg:block">
@@ -30,7 +34,7 @@
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col gap-4">
-            <x-admin-topbar />
+            <x-admin-topbar :pending-count="$pendingCount" />
 
             <main class="mx-auto w-full max-w-7xl flex-1">
                 @if (session('status'))

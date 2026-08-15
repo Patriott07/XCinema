@@ -3,7 +3,7 @@
 @section('title', 'Kelola Pemesanan')
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3" data-aos="fade-up">
         <div>
             <h1 class="font-display text-2xl font-bold text-dark-green">Bookings & Tickets</h1>
             <p class="mt-1 text-sm text-gray-soft">{{ $bookings->total() }} pemesanan · pantau dan kelola seluruh order tiket</p>
@@ -20,7 +20,7 @@
         </div>
     </div>
 
-    <div class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between" data-aos="fade-up" data-aos-delay="60">
         <div class="flex gap-1 overflow-x-auto rounded-full border border-border-soft bg-white p-1">
             <a href="{{ route('admin.bookings.index') }}" class="shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition {{ blank($status) ? 'bg-[#9FE870] text-[#062F28]' : 'text-gray-soft hover:text-dark-green' }}">Semua</a>
             @foreach (['paid' => 'Lunas', 'pending' => 'Menunggu', 'expired' => 'Kedaluwarsa', 'cancelled' => 'Dibatalkan'] as $key => $label)
@@ -38,7 +38,7 @@
         </form>
     </div>
 
-    <div class="overflow-hidden rounded-3xl bg-white shadow-sm">
+    <div class="overflow-hidden rounded-3xl bg-white shadow-sm" data-aos="fade-up" data-aos-delay="120">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>

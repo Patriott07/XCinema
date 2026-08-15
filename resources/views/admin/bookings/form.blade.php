@@ -4,14 +4,14 @@
 
 @section('content')
     <div class="mx-auto max-w-3xl">
-        <div class="mb-6 flex items-center gap-2 text-sm text-gray-soft">
+        <div class="mb-6 flex items-center gap-2 text-sm text-gray-soft" data-aos="fade-up">
             <a href="{{ route('admin.bookings.index') }}" class="flex items-center gap-1.5 transition hover:text-dark-green">
                 <x-icon name="chevron-left" class="h-4 w-4" />
                 Kembali ke Bookings
             </a>
         </div>
 
-        <div class="rounded-3xl bg-white p-6 shadow-sm sm:p-8"
+        <div class="rounded-3xl bg-white p-6 shadow-sm sm:p-8" data-aos="fade-up" data-aos-delay="80"
             x-data="bookingForm(@js($showtimes->map(fn ($s) => ['id' => $s->id, 'label' => $s->movie->title.' · '.$s->studio->name.' · '.\Carbon\Carbon::parse($s->show_date)->translatedFormat('d M').' '.$s->start_time, 'price' => $s->price])->values()), {{ $booking ? $booking->showtime_id : 'null' }}, {{ $booking ? $booking->bookingSeats->pluck('seat_id')->toJson() : '[]' }})">
 
             <h1 class="font-display text-xl font-bold text-dark-green">{{ $booking ? 'Edit Pemesanan '.$booking->booking_code : 'Tambah Pemesanan Manual' }}</h1>

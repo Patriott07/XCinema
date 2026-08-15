@@ -16,6 +16,7 @@ class Movie extends Model
         'synopsis',
         'poster_url',
         'trailer_url',
+        'trailer_file',
         'projection_type',
         'base_price',
         'duration_minutes',
@@ -68,5 +69,21 @@ class Movie extends Model
         }
 
         return null;
+    }
+
+    /**
+     * URL trailer berupa file video yang di-upload.
+     */
+    public function trailerVideoUrl(): ?string
+    {
+        return $this->trailer_file ? \Storage::url($this->trailer_file) : null;
+    }
+
+    /**
+     * Video trailer punya sumber yang bisa diputar (link YouTube atau file).
+     */
+    public function hasTrailer(): bool
+    {
+        return (bool) $this->trailerEmbedUrl() || (bool) $this->trailerVideoUrl();
     }
 }

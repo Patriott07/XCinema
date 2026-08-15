@@ -3,7 +3,7 @@
 @section('title', 'Masuk')
 
 @section('content')
-    <div class="mx-auto w-full max-w-md">
+    <div class="mx-auto w-full max-w-md" data-aos="fade-up">
         <a href="{{ route('home') }}" class="mb-10 inline-flex items-center gap-2">
             <span class="grid h-10 w-10 place-items-center rounded-2xl bg-dark-green font-display text-lg font-bold text-lime-accent">E</span>
             <span class="font-display text-2xl font-bold tracking-tight">E-Cinema</span>

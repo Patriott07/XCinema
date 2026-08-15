@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8 text-center">
-    <div class="rounded-3xl bg-white p-8 sm:p-10 shadow-sm border border-gray-100">
+    <div class="rounded-3xl bg-white p-8 sm:p-10 shadow-sm border border-gray-100" data-aos="zoom-in">
         <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[#9FE870]/10">
             <x-icon name="check-circle" class="h-12 w-12 text-[#9FE870]" />
         </div>

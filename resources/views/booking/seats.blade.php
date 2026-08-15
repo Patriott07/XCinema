@@ -5,7 +5,7 @@
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-    <nav class="mb-6 flex items-center gap-2 text-sm text-gray-500">
+    <nav class="mb-6 flex items-center gap-2 text-sm text-gray-500" data-aos="fade-up">
         <a href="{{ route('movies.show', $showtime->movie->slug) }}" class="hover:text-dark-green flex items-center gap-1.5">
             <x-icon name="chevron-left" class="h-4 w-4" />
             Kembali ke detail film
@@ -13,7 +13,7 @@
     </nav>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div class="lg:col-span-8">
+        <div class="lg:col-span-8" data-aos="fade-up" data-aos-delay="60">
             <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
                 <x-seat-legend />
                 <br>
@@ -68,7 +68,7 @@
             </div>
         </div>
 
-        <div class="lg:col-span-4">
+        <div class="lg:col-span-4" data-aos="fade-up" data-aos-delay="160">
             <x-order-summary-card :showtime="$showtime" :checkout-url="route('booking.checkout', $showtime)" />
         </div>
     </div>

@@ -17,7 +17,7 @@
     </nav>
 
     <div class="space-y-6" x-data="snackPicker(@js($snacks), @js($subtotal), @js($discount))">
-        <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
+        <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100" data-aos="fade-up">
             <div class="flex items-start gap-4">
                 <img
                     src="{{ $showtime->movie->poster_url ?? asset('images/placeholder-movie.jpg') }}"
@@ -41,10 +41,12 @@
             </div>
         </div>
 
-        <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
+        <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100" data-aos="fade-up" data-aos-delay="80">
             <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-lime-accent/20 text-xl">🍿</span>
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-lime-accent/20">
+                        <x-icon name="popcorn" class="h-5 w-5 text-dark-green" />
+                    </span>
                     <div>
                         <h2 class="font-display font-semibold text-dark-green">Pesan Makanan & Minuman</h2>
                         <p class="text-xs text-gray-500">Opsional — tambah sekarang, ambil di kounter saat nonton.</p>
@@ -93,7 +95,7 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
+            <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100" data-aos="fade-up" data-aos-delay="160">
                 <h2 class="font-display font-semibold text-dark-green">Detail Pembayaran</h2>
 
                 <dl class="mt-4 space-y-3 text-sm">
@@ -131,7 +133,7 @@
                 </dl>
             </div>
 
-            <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100">
+            <div class="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-gray-100" data-aos="fade-up" data-aos-delay="240">
                 <h2 class="font-display font-semibold text-dark-green">Data Pemesan</h2>
 
                 <form method="POST" action="{{ route('booking.checkout.process', $showtime->id) }}" id="checkoutForm" x-data="checkoutHandler()" @submit.prevent="handleSubmit">

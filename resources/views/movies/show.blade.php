@@ -41,25 +41,32 @@
                 <p class="text-dark-green/80">{{ $movie->synopsis ?: 'Sinopsis belum tersedia untuk film ini.' }}</p>
             </div>
 
-            @if ($movie->trailerEmbedUrl())
-                <div class="mt-8">
+            @if ($movie->hasTrailer())
+                <div class="mt-8" data-aos="fade-up">
                     <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Trailer</h2>
                     <div class="overflow-hidden rounded-3xl border border-border-soft bg-white shadow-sm">
                         <div class="aspect-video w-full">
-                            <iframe
-                                src="{{ $movie->trailerEmbedUrl() }}"
-                                title="{{ $movie->title }} — Trailer"
-                                class="h-full w-full"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowfullscreen
-                            ></iframe>
+                            @if ($movie->trailerEmbedUrl())
+                                <iframe
+                                    src="{{ $movie->trailerEmbedUrl() }}"
+                                    title="{{ $movie->title }} — Trailer"
+                                    class="h-full w-full"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowfullscreen
+                                ></iframe>
+                            @else
+                                <video src="{{ $movie->trailerVideoUrl() }}" controls preload="metadata"
+                                    class="h-full w-full bg-black" poster="{{ $movie->poster_url }}">
+                                    Browser Anda tidak mendukung pemutar video.
+                                </video>
+                            @endif
                         </div>
                     </div>
                 </div>
             @endif
 
             @if ($movie->galleries->isNotEmpty())
-                <div class="mt-8">
+                <div class="mt-8" data-aos="fade-up">
                     <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Galeri Foto</h2>
                     <div x-data="{ lightbox: null }">
                         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-    <div class="mb-6 flex items-center justify-between">
+    <div class="mb-6 flex items-center justify-between" data-aos="fade-up">
         <div>
             <h1 class="font-display text-3xl font-bold text-dark-green">Tiket Saya</h1>
             <p class="mt-1 text-sm text-gray-500">Semua pemesanan tiket Anda.</p>
@@ -12,7 +12,7 @@
     </div>
 
     @if($bookings->isEmpty())
-        <div class="rounded-3xl border border-dashed border-border-soft bg-white p-12 text-center">
+        <div class="rounded-3xl border border-dashed border-border-soft bg-white p-12 text-center" data-aos="fade-up" data-aos-delay="80">
             <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-dark-green/5">
                 <x-icon name="ticket" class="h-8 w-8 text-dark-green/40" />
             </div>
@@ -34,7 +34,7 @@
                         default => [strtoupper($booking->status), 'bg-gray-100 text-gray-500'],
                     };
                 @endphp
-                <div class="flex flex-col gap-4 rounded-3xl border border-gray-100 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-col gap-4 rounded-3xl border border-gray-100 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center sm:justify-between" data-aos="fade-up">
                     <div class="flex min-w-0 items-start gap-4">
                         <img
                             src="{{ $booking->showtime->movie->poster_url ?? asset('images/placeholder-movie.jpg') }}"

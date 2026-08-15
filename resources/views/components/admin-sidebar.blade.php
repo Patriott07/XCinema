@@ -21,20 +21,20 @@
     <nav class="mt-6 flex-1 space-y-1.5">
         @php
             $nav = [
-                ['route' => 'admin.dashboard', 'label' => 'Overview', 'emoji' => '📊'],
-                ['route' => 'admin.bookings.index', 'label' => 'Bookings & Tickets', 'emoji' => '🎟️'],
-                ['route' => 'admin.movies.index', 'label' => 'Movies (Films)', 'emoji' => '🎬'],
-                ['route' => 'admin.showtimes.index', 'label' => 'Showtimes & Studios', 'emoji' => '🕒'],
-                ['route' => 'admin.snacks.index', 'label' => 'Snacks & F&B', 'emoji' => '🍿'],
-                ['route' => 'admin.users.index', 'label' => 'Users', 'emoji' => '👥'],
+                ['route' => 'admin.dashboard', 'label' => 'Overview', 'icon' => 'layout-dashboard'],
+                ['route' => 'admin.bookings.index', 'label' => 'Bookings & Tickets', 'icon' => 'ticket'],
+                ['route' => 'admin.movies.index', 'label' => 'Movies (Films)', 'icon' => 'clapperboard'],
+                ['route' => 'admin.showtimes.index', 'label' => 'Showtimes & Studios', 'icon' => 'calendar-days'],
+                ['route' => 'admin.snacks.index', 'label' => 'Snacks & F&B', 'icon' => 'popcorn'],
+                ['route' => 'admin.users.index', 'label' => 'Users', 'icon' => 'users'],
             ];
         @endphp
 
         @foreach ($nav as $item)
             <a href="{{ route($item['route']) }}"
-                class="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition
+                class="group flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition duration-200
                     {{ request()->routeIs($item['route'].'*') ? 'bg-[#9FE870] font-semibold text-[#062F28] shadow-sm' : 'text-gray-soft hover:bg-ink hover:text-dark-green' }}">
-                <span class="text-base leading-none">{{ $item['emoji'] }}</span>
+                <x-icon :name="$item['icon']" class="h-4 w-4 shrink-0 transition group-hover:scale-110" />
                 {{ $item['label'] }}
             </a>
         @endforeach
@@ -42,15 +42,15 @@
 
     <div class="mt-6 space-y-2 border-t border-border-soft pt-4">
         <a href="{{ route('home') }}"
-            class="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-gray-soft transition hover:bg-ink hover:text-dark-green">
-            <span class="text-base leading-none">🌐</span>
+            class="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-gray-soft transition duration-200 hover:bg-ink hover:text-dark-green">
+            <x-icon name="external-link" class="h-4 w-4 shrink-0" />
             Lihat Situs
         </a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit"
-                class="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-gray-soft transition hover:bg-red-50 hover:text-red-600">
-                <span class="text-base leading-none">🚪</span>
+                class="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-gray-soft transition duration-200 hover:bg-red-50 hover:text-red-600">
+                <x-icon name="log-out" class="h-4 w-4 shrink-0" />
                 Logout
             </button>
         </form>

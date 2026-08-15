@@ -3,7 +3,7 @@
 @section('title', 'Dashboard Admin')
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3" data-aos="fade-up">
         <div>
             <h1 class="font-display text-2xl font-bold text-dark-green">Dashboard Overview</h1>
             <p class="mt-1 text-sm text-gray-soft">Ringkasan performa dan aktivitas bioskop hari ini.</p>
@@ -14,7 +14,7 @@
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" x-data="dashboardCharts(@js($cashflowByStatus), @js($salesByFormat))">
-        <div class="rounded-3xl bg-[#9FE870] p-6 shadow-sm">
+        <div class="rounded-3xl bg-[#9FE870] p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md" data-aos="fade-up">
             <div class="flex items-center justify-between">
                 <p class="text-xs font-bold uppercase tracking-wide text-dark-green/70">Total Revenue</p>
                 <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/60 text-dark-green">
@@ -25,7 +25,7 @@
             <p class="mt-2 text-xs font-medium text-dark-green/70">{{ number_format($ticketsPaidToday, 0, ',', '.') }} tickets paid today</p>
         </div>
 
-        <div class="rounded-3xl bg-white p-6 shadow-sm">
+        <div class="rounded-3xl bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md" data-aos="fade-up" data-aos-delay="60">
             <div class="flex items-center justify-between">
                 <p class="text-xs font-bold uppercase tracking-wide text-gray-soft">Pending Orders</p>
                 <span class="rounded-full bg-lime-accent/20 px-2.5 py-1 text-[10px] font-bold text-dark-green">{{ $pendingCount }} orders</span>
@@ -34,7 +34,7 @@
             <p class="mt-2 text-xs font-medium text-gray-soft">waiting payment</p>
         </div>
 
-        <div class="rounded-3xl bg-white p-6 shadow-sm">
+        <div class="rounded-3xl bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md" data-aos="fade-up" data-aos-delay="120">
             <div class="flex items-center justify-between">
                 <p class="text-xs font-bold uppercase tracking-wide text-gray-soft">Expired / Cancelled</p>
                 <span class="grid h-9 w-9 place-items-center rounded-xl bg-red-50 text-red-500">
@@ -45,7 +45,7 @@
             <p class="mt-2 text-xs font-medium text-gray-soft">{{ number_format($lostCount, 0, ',', '.') }} tickets lost</p>
         </div>
 
-        <div class="rounded-3xl bg-white p-6 shadow-sm">
+        <div class="rounded-3xl bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md" data-aos="fade-up" data-aos-delay="180">
             <div class="flex items-center justify-between">
                 <p class="text-xs font-bold uppercase tracking-wide text-gray-soft">Now Showing</p>
                 <span class="grid h-9 w-9 place-items-center rounded-xl bg-lime-accent/20 text-dark-green">
@@ -56,7 +56,7 @@
             <p class="mt-2 text-xs font-medium text-gray-soft">Average Studio Occupancy: {{ $avgOccupancy }}%</p>
         </div>
 
-        <div class="xl:col-span-2">
+        <div class="xl:col-span-2" data-aos="fade-up" data-aos-delay="200">
             <div class="rounded-3xl bg-white p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -75,7 +75,7 @@
             </div>
         </div>
 
-        <div>
+        <div data-aos="fade-up" data-aos-delay="260">
             <div class="flex h-full flex-col rounded-3xl bg-[#9FE870] p-6 shadow-sm" x-data="aiAssistant(@js($analytics))">
                 <div class="flex items-start justify-between">
                     <div>
@@ -88,9 +88,15 @@
                 </div>
 
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <button type="button" @click="ask('Track Studio Occupancy')" class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white">⚡ Track Studio Occupancy</button>
-                    <button type="button" @click="ask('Detect Unsold Prime Seats')" class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white">⚡ Detect Unsold Prime Seats</button>
-                    <button type="button" @click="ask('Predict Weekend Revenue')" class="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white">⚡ Predict Weekend Revenue</button>
+                    <button type="button" @click="ask('Track Studio Occupancy')" class="flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white active:scale-95">
+                        <x-icon name="zap" class="h-3 w-3" /> Track Studio Occupancy
+                    </button>
+                    <button type="button" @click="ask('Detect Unsold Prime Seats')" class="flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white active:scale-95">
+                        <x-icon name="zap" class="h-3 w-3" /> Detect Unsold Prime Seats
+                    </button>
+                    <button type="button" @click="ask('Predict Weekend Revenue')" class="flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-dark-green transition hover:bg-white active:scale-95">
+                        <x-icon name="zap" class="h-3 w-3" /> Predict Weekend Revenue
+                    </button>
                 </div>
 
                 <div x-show="answer" x-transition class="mt-4 rounded-2xl bg-dark-green p-4 text-sm leading-relaxed text-white">
@@ -112,7 +118,7 @@
             </div>
         </div>
 
-        <div class="xl:col-span-2">
+        <div class="xl:col-span-2" data-aos="fade-up" data-aos-delay="320">
             <div class="overflow-hidden rounded-3xl bg-white shadow-sm">
                 <div class="flex items-center justify-between px-6 pt-6">
                     <div>
@@ -167,7 +173,7 @@
             </div>
         </div>
 
-        <div>
+        <div data-aos="fade-up" data-aos-delay="380">
             <div class="rounded-3xl bg-white p-6 shadow-sm">
                 <h2 class="font-display text-lg font-bold text-dark-green">Sales by Format</h2>
                 <p class="text-xs text-gray-soft">Distribusi penjualan per jenis proyeksi</p>

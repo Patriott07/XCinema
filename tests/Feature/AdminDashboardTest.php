@@ -322,7 +322,7 @@ class AdminDashboardTest extends TestCase
         $this->assertNotEmpty(Storage::disk('public')->allFiles('movie-galleries'));
     }
 
-    public function test_admin_movies_index_renders_modal(): void
+    public function test_admin_movies_index_links_to_full_page_form(): void
     {
         $admin = $this->admin();
 
@@ -331,6 +331,69 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Movies Catalog', false)
             ->assertSee('Add Movie', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.movies.create'))
+            ->assertOk()
+            ->assertSee('Add New Movie', false)
+            ->assertSee('Save Movie', false)
+            ->assertSee('Video Trailer', false)
+            ->assertSee('Gallery Images', false);
+    }
+
+    public function test_admin_can_create_movie_with_uploaded_trailer_file(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+
+        $trailer = UploadedFile::fake()->create('trailer.mp4', 200, 'video/mp4');
+
+        $this->actingAs($admin)
+            ->post(route('admin.movies.store'), [
+                'title' => 'Trailer File Feature',
+                'synopsis' => 'Sinopsis',
+                'duration_minutes' => 100,
+                'rating' => '13+',
+                'status' => 'now_showing',
+                'release_date' => now()->toDateString(),
+                'trailer_file' => $trailer,
+            ])
+            ->assertRedirect(route('admin.movies.index'));
+
+        $movie = Movie::where('title', 'Trailer File Feature')->firstOrFail();
+        $this->assertNotNull($movie->trailer_file);
+        $this->assertNull($movie->trailer_url);
+        $this->assertNotEmpty(Storage::disk('public')->allFiles('movie-trailers'));
+
+        $this->actingAs($admin)
+            ->get(route('movies.show', $movie->slug))
+            ->assertOk()
+            ->assertSee('<video', false);
+    }
+
+    public function test_admin_can_remove_uploaded_trailer_file(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+
+        $movie = $this->makeMovie('Trailer Remover');
+        $movie->update(['trailer_file' => 'movie-trailers/demo.mp4']);
+        Storage::disk('public')->put('movie-trailers/demo.mp4', 'dummy');
+
+        $this->actingAs($admin)
+            ->put(route('admin.movies.update', $movie), [
+                'title' => 'Trailer Remover',
+                'synopsis' => 'Sinopsis',
+                'duration_minutes' => 100,
+                'rating' => '13+',
+                'status' => 'now_showing',
+                'release_date' => now()->toDateString(),
+                'remove_trailer' => '1',
+            ])
+            ->assertRedirect(route('admin.movies.index'));
+
+        $this->assertNull($movie->fresh()->trailer_file);
+        $this->assertEmpty(Storage::disk('public')->allFiles('movie-trailers'));
     }
 
     public function test_admin_bookings_export_returns_csv(): void

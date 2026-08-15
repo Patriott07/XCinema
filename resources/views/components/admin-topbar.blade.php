@@ -1,3 +1,5 @@
+@props(['pendingCount' => 0])
+
 @php
     $hour = (int) now()->format('G');
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
@@ -24,9 +26,13 @@
 
     <div class="ml-auto flex shrink-0 items-center gap-2">
         <a href="{{ route('admin.bookings.index', ['status' => 'pending']) }}" title="Lihat pesanan menunggu pembayaran"
-            class="relative grid h-10 w-10 place-items-center rounded-full border border-stone-200 bg-white text-dark-green transition hover:bg-ink">
+            class="relative grid h-10 w-10 place-items-center rounded-full border border-stone-200 bg-white text-dark-green transition duration-200 hover:bg-ink active:scale-95">
             <x-icon name="bell" class="h-4 w-4" />
-            <span class="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-red-500 text-[9px] font-bold text-white">1</span>
+            @if ($pendingCount > 0)
+                <span class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+                    {{ $pendingCount > 9 ? '9+' : $pendingCount }}
+                </span>
+            @endif
         </a>
 
         <a href="{{ route('admin.bookings.export', request()->only(['status', 'search'])) }}"

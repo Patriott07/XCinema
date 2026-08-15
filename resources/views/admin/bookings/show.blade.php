@@ -5,7 +5,7 @@
 @section('breadcrumb', 'Detail lengkap pemesanan ' . $booking->booking_code . '.')
 
 @section('content')
-    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-aos="fade-up">
         <div class="flex items-center gap-2">
             <a href="{{ route('admin.bookings.index') }}" class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-dark-green">
                 <x-icon name="chevron-left" class="h-4 w-4" />
