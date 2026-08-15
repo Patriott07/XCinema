@@ -82,10 +82,9 @@ class MovieShowtimeTest extends TestCase
 
         $this->get(route('movies.show', $movie->slug))
             ->assertOk()
-            ->assertSee('youtube.com/embed/dQw4w9WgXcQ', false)
-            ->assertSee('Trailer', false)
+            ->assertSee('Lihat Trailer', false)
             ->assertSee('Galeri Foto', false)
-            ->assertSee('/storage/movie-galleries/g1.jpg', false);
+            ->assertSee('geser untuk lihat lainnya', false);
     }
 
     public function test_movie_detail_page_hides_trailer_when_empty(): void

@@ -3,7 +3,8 @@
 @section('title', $movie->title)
 
 @section('content')
-    <div class="grid gap-8 lg:grid-cols-[280px_1fr]">
+    <div class="grid gap-8 lg:grid-cols-[280px_1fr]"
+        x-data="movieMedia(@js($movie->trailerEmbedUrl() ?? $movie->trailerVideoUrl()), @js($movie->galleries->pluck('image_url')->values()))">
         <div class="mx-auto w-56 lg:w-full">
             <div class="relative aspect-[2/3] overflow-hidden rounded-3xl bg-dark-green shadow-lg shadow-dark-green/10">
                 @if ($movie->poster_url)
@@ -43,58 +44,98 @@
 
             @if ($movie->hasTrailer())
                 <div class="mt-8" data-aos="fade-up">
-                    <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Trailer</h2>
-                    <div class="overflow-hidden rounded-3xl border border-border-soft bg-white shadow-sm">
-                        <div class="aspect-video w-full">
-                            @if ($movie->trailerEmbedUrl())
-                                <iframe
-                                    src="{{ $movie->trailerEmbedUrl() }}"
-                                    title="{{ $movie->title }} — Trailer"
-                                    class="h-full w-full"
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    allowfullscreen
-                                ></iframe>
-                            @else
-                                <video src="{{ $movie->trailerVideoUrl() }}" controls preload="metadata"
-                                    class="h-full w-full bg-black" poster="{{ $movie->poster_url }}">
-                                    Browser Anda tidak mendukung pemutar video.
-                                </video>
-                            @endif
-                        </div>
-                    </div>
+                    <button type="button" @click="trailerOpen = true"
+                        class="group inline-flex items-center gap-3 rounded-full bg-dark-green px-6 py-3 text-sm font-bold text-lime-accent transition hover:bg-[#0a4239] active:scale-95">
+                        <span class="grid h-9 w-9 place-items-center rounded-full bg-lime-accent text-dark-green transition group-hover:scale-110">
+                            <x-icon name="play" class="ml-0.5 h-4 w-4 fill-current" />
+                        </span>
+                        Lihat Trailer
+                    </button>
                 </div>
             @endif
 
             @if ($movie->galleries->isNotEmpty())
                 <div class="mt-8" data-aos="fade-up">
-                    <h2 class="mb-4 text-sm font-bold uppercase tracking-wide text-gray-soft">Galeri Foto</h2>
-                    <div x-data="{ lightbox: null }">
-                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                            @foreach ($movie->galleries as $gallery)
-                                <button type="button" @click="lightbox = '{{ $gallery->image_url }}'"
-                                    class="group aspect-[4/3] overflow-hidden rounded-2xl border border-border-soft bg-white">
-                                    <img src="{{ $gallery->image_url }}" alt="{{ $gallery->caption ?: $movie->title }}"
-                                        class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                                        loading="lazy">
-                                </button>
-                            @endforeach
-                        </div>
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="text-sm font-bold uppercase tracking-wide text-gray-soft">Galeri Foto</h2>
+                        <span class="text-xs font-semibold text-gray-soft">
+                            <span x-text="galleryImages.length"></span> foto · geser untuk lihat lainnya
+                        </span>
+                    </div>
 
-                        <template x-teleport="body">
-                            <div x-show="lightbox" x-transition.opacity x-cloak
-                                class="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-6"
-                                @keydown.escape.window="lightbox = null">
-                                <button type="button" @click="lightbox = null"
-                                    class="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20">
-                                    <x-icon name="x" class="h-5 w-5" />
-                                </button>
-                                <figure x-show="lightbox" x-transition class="max-h-full">
-                                    <img :src="lightbox" alt="Galeri {{ $movie->title }}" class="max-h-[80vh] rounded-2xl object-contain">
-                                </figure>
-                            </div>
+                    <div class="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2 snap-x">
+                        <template x-for="(image, index) in galleryImages" :key="index">
+                            <button type="button" @click="openAlbum(index)"
+                                class="group relative aspect-[4/3] w-56 shrink-0 snap-start overflow-hidden rounded-2xl border border-border-soft bg-white transition duration-200 hover:-translate-y-1 hover:shadow-md active:scale-[0.98]">
+                                <img :src="image" :alt="'Galeri {{ $movie->title }} ' + (index + 1)"
+                                    class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                    loading="lazy">
+                                <span class="absolute inset-0 grid place-items-center bg-black/0 transition group-hover:bg-black/20">
+                                    <x-icon name="zoom-in" class="h-6 w-6 text-white opacity-0 transition group-hover:opacity-100" />
+                                </span>
+                            </button>
                         </template>
                     </div>
                 </div>
+            @endif
+
+            @if ($movie->galleries->isNotEmpty())
+                <template x-teleport="body">
+                    <div x-show="albumOpen" x-cloak x-transition.opacity
+                        class="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4"
+                        @keydown.escape.window="albumOpen = false"
+                        @keydown.arrow-right.window="next()"
+                        @keydown.arrow-left.window="prev()">
+                        <button type="button" @click="albumOpen = false"
+                            class="absolute right-5 top-5 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/25 active:scale-95">
+                            <x-icon name="x" class="h-5 w-5" />
+                        </button>
+
+                        <button type="button" @click="prev()" :disabled="albumIndex === 0"
+                            class="absolute left-3 z-10 grid h-12 w-12 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-30 sm:left-6">
+                            <x-icon name="chevron-left" class="h-6 w-6" />
+                        </button>
+
+                        <figure x-show="albumOpen" x-transition class="flex max-h-full flex-col items-center">
+                            <img :src="galleryImages[albumIndex]" alt="Galeri {{ $movie->title }}"
+                                class="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl">
+                            <figcaption class="mt-4 text-sm font-semibold text-white/80">
+                                <span x-text="albumIndex + 1"></span> / <span x-text="galleryImages.length"></span>
+                            </figcaption>
+                        </figure>
+
+                        <button type="button" @click="next()" :disabled="albumIndex === galleryImages.length - 1"
+                            class="absolute right-3 z-10 grid h-12 w-12 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-30 sm:right-6">
+                            <x-icon name="chevron-right" class="h-6 w-6" />
+                        </button>
+                    </div>
+                </template>
+            @endif
+
+            @if ($movie->hasTrailer())
+                <template x-teleport="body">
+                    <div x-show="trailerOpen" x-cloak x-transition.opacity
+                        class="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4 sm:p-8"
+                        @keydown.escape.window="trailerOpen = false">
+                        <button type="button" @click="trailerOpen = false"
+                            class="absolute right-5 top-5 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/25 active:scale-95">
+                            <x-icon name="x" class="h-5 w-5" />
+                        </button>
+                        <div x-show="trailerOpen" x-transition class="w-full max-w-4xl overflow-hidden rounded-3xl bg-black shadow-2xl">
+                            <div class="aspect-video w-full">
+                                @if ($movie->trailerEmbedUrl())
+                                    <iframe :src="trailerSrc" title="{{ $movie->title }} — Trailer"
+                                        class="h-full w-full"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowfullscreen></iframe>
+                                @else
+                                    <video :src="trailerSrc" controls autoplay preload="none"
+                                        class="h-full w-full bg-black" poster="{{ $movie->poster_url }}"></video>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </template>
             @endif
 
             <div class="mt-8">
@@ -166,6 +207,33 @@
 
 @push('scripts')
 <script>
+    function movieMedia(baseTrailer, images) {
+        return {
+            baseTrailer,
+            galleryImages: images || [],
+            trailerOpen: false,
+            albumOpen: false,
+            albumIndex: 0,
+
+            get trailerSrc() {
+                if (!this.trailerOpen || !this.baseTrailer) return '';
+                const sep = this.baseTrailer.includes('?') ? '&' : '?';
+                return this.baseTrailer + sep + 'autoplay=1';
+            },
+
+            openAlbum(index) {
+                this.albumIndex = index;
+                this.albumOpen = true;
+            },
+            next() {
+                if (this.albumIndex < this.galleryImages.length - 1) this.albumIndex++;
+            },
+            prev() {
+                if (this.albumIndex > 0) this.albumIndex--;
+            },
+        };
+    }
+
     function dayFilter(days, showtimes) {
         const dateKey = (date) => {
             const [y, m, d] = date.split('-');

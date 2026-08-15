@@ -34,21 +34,24 @@
     @stack('head')
 </head>
 <body class="font-sans antialiased bg-ink text-dark-green min-h-screen flex flex-col">
-    <header class="sticky top-0 z-40 border-b border-border-soft/80 bg-white/80 backdrop-blur-md">
+    <header class="sticky top-0 z-40 border-b border-border-soft/80 bg-white/80 backdrop-blur-md" x-data="{ mobileOpen: false }">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
             <a href="{{ url('/') }}" class="flex items-center gap-2">
                 <span class="grid h-9 w-9 place-items-center rounded-xl bg-dark-green font-display text-lg font-bold text-lime-accent">E</span>
                 <span class="font-display text-xl font-bold tracking-tight">E-Cinema</span>
             </a>
 
-            <nav class="flex items-center gap-1">
-                <a href="{{ route('home') }}" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green">Beranda</a>
+            <nav class="hidden items-center gap-1 lg:flex">
+                <a href="{{ route('home') }}" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green {{ request()->routeIs('home') ? 'text-dark-green bg-dark-green/5' : '' }}">Beranda</a>
+                <a href="{{ route('home') }}#now-showing" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green">Now Showing</a>
+                <a href="{{ route('home') }}#upcoming" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green">Upcoming</a>
+                <a href="{{ route('home') }}#snacks" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green">F&amp;B</a>
                 @auth
                     <a href="{{ route('my-tickets') }}" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green/70 transition hover:bg-dark-green/5 hover:text-dark-green {{ request()->routeIs('my-tickets') ? 'text-dark-green bg-dark-green/5' : '' }}">Tiket Saya</a>
                 @endauth
             </nav>
 
-            <nav class="flex items-center gap-2">
+            <nav class="hidden items-center gap-2 lg:flex">
                 @auth
                     <div class="hidden sm:flex items-center gap-2 rounded-xl border border-border-soft bg-white px-3 py-1.5">
                         <span class="grid h-6 w-6 place-items-center rounded-full bg-lime-accent text-[10px] font-bold text-dark-green">
@@ -61,11 +64,40 @@
                     @endif
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button type="submit" class="rounded-xl bg-dark-green px-4 py-2 text-sm font-semibold text-lime-accent transition hover:opacity-90">Keluar</button>
+                        <button type="submit" class="rounded-xl bg-dark-green px-4 py-2 text-sm font-semibold text-lime-accent transition hover:opacity-90 active:scale-95">Keluar</button>
                     </form>
                 @else
                     <a href="{{ route('login') }}" class="rounded-xl px-3 py-2 text-sm font-semibold text-dark-green transition hover:bg-dark-green/5">Masuk</a>
-                    <a href="{{ route('register') }}" class="rounded-xl bg-lime-accent px-4 py-2 text-sm font-bold text-dark-green transition hover:brightness-95">Daftar</a>
+                    <a href="{{ route('register') }}" class="rounded-xl bg-lime-accent px-4 py-2 text-sm font-bold text-dark-green transition hover:brightness-95 active:scale-95">Daftar</a>
+                @endauth
+            </nav>
+
+            <button type="button" @click="mobileOpen = !mobileOpen" aria-label="Menu" class="grid h-10 w-10 place-items-center rounded-xl border border-border-soft bg-white text-dark-green transition hover:bg-ink lg:hidden">
+                <x-icon name="menu" class="h-5 w-5" x-show="!mobileOpen" />
+                <x-icon name="x" class="h-5 w-5" x-show="mobileOpen" x-cloak />
+            </button>
+        </div>
+
+        <div x-show="mobileOpen" x-cloak x-transition class="border-t border-border-soft bg-white px-4 py-4 lg:hidden">
+            <nav class="flex flex-col gap-1">
+                <a href="{{ route('home') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Beranda</a>
+                <a href="{{ route('home') }}#now-showing" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Now Showing</a>
+                <a href="{{ route('home') }}#upcoming" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Upcoming</a>
+                <a href="{{ route('home') }}#snacks" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">F&amp;B</a>
+                @auth
+                    <a href="{{ route('my-tickets') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Tiket Saya</a>
+                    @if(auth()->user()->isAdmin())
+                        <a href="{{ route('admin.dashboard') }}" @click="mobileOpen = false" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-dark-green/70 transition hover:bg-ink hover:text-dark-green">Dashboard Admin</a>
+                    @endif
+                    <form method="POST" action="{{ route('logout') }}" class="border-t border-border-soft pt-2 mt-2">
+                        @csrf
+                        <button type="submit" class="w-full rounded-xl bg-dark-green px-3 py-2.5 text-sm font-semibold text-lime-accent transition hover:opacity-90">Keluar</button>
+                    </form>
+                @else
+                    <div class="mt-2 flex items-center gap-2 border-t border-border-soft pt-3">
+                        <a href="{{ route('login') }}" @click="mobileOpen = false" class="flex-1 rounded-xl border border-border-soft px-3 py-2.5 text-center text-sm font-semibold text-dark-green transition hover:bg-ink">Masuk</a>
+                        <a href="{{ route('register') }}" @click="mobileOpen = false" class="flex-1 rounded-xl bg-lime-accent px-3 py-2.5 text-center text-sm font-bold text-dark-green transition hover:brightness-95">Daftar</a>
+                    </div>
                 @endauth
             </nav>
         </div>

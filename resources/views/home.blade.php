@@ -91,7 +91,7 @@
     </section>
 
     @if ($upcoming->isNotEmpty())
-        <section class="mt-12" data-aos="fade-up">
+        <section id="upcoming" class="mt-12 scroll-mt-24" data-aos="fade-up">
             <div class="mb-6">
                 <h2 class="font-display text-2xl font-bold text-dark-green sm:text-3xl">Upcoming</h2>
                 <p class="mt-1 text-sm text-gray-soft">Segera hadir di layar lebar.</p>
@@ -106,7 +106,7 @@
     @endif
 
     @if ($snacks->isNotEmpty())
-        <section class="mt-12" data-aos="fade-up">
+        <section id="snacks" class="mt-12 scroll-mt-24" data-aos="fade-up">
             <div class="rounded-3xl bg-dark-green p-6 sm:p-8">
                 <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>

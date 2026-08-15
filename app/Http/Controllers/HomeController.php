@@ -17,7 +17,7 @@ class HomeController extends Controller
         return view('home', [
             'nowShowing' => $catalog->nowShowing(),
             'upcoming' => $catalog->upcoming(),
-            'snacks' => Snack::where('is_active', true)->orderBy('price')->take(4)->get(),
+            'snacks' => Snack::where('is_active', true)->orderBy('price')->get(),
             'stats' => [
                 'movies' => Movie::count(),
                 'studios' => Studio::count(),
